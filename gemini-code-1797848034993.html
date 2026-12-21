@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scan Tài Liệu &amp; Xuất PDF Offline</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-light: #334155;
+    --border: #475569;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --success: #10b981;
+    --success-hover: #059669;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .brand { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px; font-weight: 600; background: #064e3b; color: #6ee7b7;
+    padding: 2px 7px; border-radius: 99px;
+  }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  button, select {
+    font-family: inherit; font-size: 13px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel-light); color: var(--text); padding: 6px 12px; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover:not(:disabled) { background: #475569; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); border-color: var(--primary); font-weight: 600; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-success { background: var(--success); border-color: var(--success); font-weight: 600; color: #fff; }
+  .btn-success:hover:not(:disabled) { background: var(--success-hover); }
+  .btn-danger { background: transparent; border-color: var(--danger); color: #fca5a5; }
+  .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.2); }
+  .btn-sm { padding: 4px 8px; font-size: 12px; }
+
+  .main { display: flex; flex: 1; min-height: 0; }
+  .sidebar {
+    width: 220px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .sidebar-header {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+  }
+  .page-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .page-item {
+    background: var(--bg);
+    border: 2px solid transparent;
+    border-radius: 6px;
+    padding: 6px;
+    cursor: pointer;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .page-item.active { border-color: var(--primary); background: #172554; }
+  .page-thumb {
+    width: 48px; height: 64px; object-fit: cover; border-radius: 3px;
+    background: #000; flex-shrink: 0;
+  }
+  .page-meta { flex: 1; min-width: 0; }
+  .page-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .page-btns { display: flex; gap: 4px; margin-top: 5px; }
+  .page-btns button { padding: 2px 6px; font-size: 11px; }
+
+  .workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+  }
+  .toolbar {
+    background: #162033;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .tool-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 12px;
+    border-right: 1px solid var(--border);
+  }
+  .tool-group:last-child { border-right: none; padding-right: 0; }
+  .tool-group label { display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
+  input[type="range"] { width: 100px; accent-color: var(--primary); cursor: pointer; }
+
+  .canvas-area {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 10px;
+    min-height: 0;
+    background: #090e1a;
+  }
+  @media (max-width: 900px) {
+    .canvas-area { grid-template-columns: 1fr; overflow-y: auto; }
+  }
+  .pane {
+    background: #111827;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+  }
+  .pane-title {
+    background: var(--panel);
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .pane-body {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    padding: 8px;
+  }
+  canvas {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    user-select: none;
+    touch-action: none;
+  }
+  #cropCanvas { cursor: crosshair; }
+
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: var(--bg);
+    z-index: 10;
+    text-align: center;
+    padding: 20px;
+  }
+  .drop-box {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 40px 50px;
+    background: var(--panel);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .drop-box:hover, .drop-box.dragover { border-color: var(--primary); background: #172554; }
+  .drop-box h2 { font-size: 18px; margin-bottom: 8px; }
+  .drop-box p { color: var(--muted); line-height: 1.5; }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 22px 28px; width: 340px; text-align: center;
+  }
+  .progress-bar {
+    height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 14px 0 8px;
+  }
+  .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.15s; }
+  .hint { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>Scan &amp; Xuất PDF</span>
+    <span class="badge">100% Offline</span>
+  </div>
+  <div class="header-actions">
+    <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    <button class="btn-primary" id="btnAdd">+ Thêm ảnh</button>
+    <select id="pdfSize" title="Khổ giấy PDF">
+      <option value="a4">Khổ A4 chuẩn</option>
+      <option value="fit">Theo kích thước ảnh</option>
+    </select>
+    <select id="pdfQuality" title="Chất lượng nén PDF">
+      <option value="0.90">Chất lượng Cao</option>
+      <option value="0.78" selected>Trung bình (Gọn)</option>
+      <option value="0.62">Nhẹ (Dung lượng nhỏ)</option>
+    </select>
+    <button class="btn-success" id="btnExport" disabled>Xuất file PDF (0 trang)</button>
+  </div>
+</header>
+
+<div class="main">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span>Danh sách trang (<span id="pageCount">0</span>)</span>
+      <button class="btn-sm btn-danger" id="btnClearAll" disabled title="Xóa tất cả">Xóa hết</button>
+    </div>
+    <div class="page-list" id="pageList"></div>
+  </aside>
+
+  <section class="workspace">
+    <div class="toolbar">
+      <div class="tool-group">
+        <span>Chế độ:</span>
+        <select id="filterMode">
+          <option value="scan">Scan trắng rõ nét</option>
+          <option value="bw">Đen trắng (B&amp;W)</option>
+          <option value="original">Giữ màu gốc</option>
+        </select>
+      </div>
+      <div class="tool-group">
+        <label title="Xóa các mảng bóng xám do nếp nhăn, giấy gấp hoặc vết ố nền">
+          <input type="checkbox" id="chkCleanWrinkle" checked> Khử nếp nhăn &amp; ố nền
+        </label>
+        <label title="Tăng để xóa sạch vết nhăn đậm hơn, giảm nếu chữ quá mờ bị nhạt">
+          Mức độ: <input type="range" id="cleanStrength" min="0" max="100" value="60">
+          <span id="cleanVal">60</span>
+        </label>
+      </div>
+      <div class="tool-group">
+        <button class="btn-sm" id="btnAutoCorner" title="Tự tìm lại 4 góc tờ giấy">Tự nhận diện góc</button>
+        <button class="btn-sm" id="btnFullCorner" title="Chọn toàn bộ ảnh">Toàn ảnh</button>
+        <button class="btn-sm" id="btnRotate" title="Xoay ảnh 90 độ theo chiều kim đồng hồ">Xoay 90°</button>
+        <button class="btn-sm" id="btnApplyAll" title="Áp dụng chế độ màu & khử nhăn hiện tại cho mọi trang">Áp dụng tất cả</button>
+      </div>
+    </div>
+
+    <div class="canvas-area">
+      <div class="pane">
+        <div class="pane-title">
+          <span>1. Kéo 4 góc sát rìa giấy</span>
+          <span class="hint">Giữ chuột vào chấm xanh để chỉnh (có kính lúp)</span>
+        </div>
+        <div class="pane-body" id="cropWrap">
+          <canvas id="cropCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-title">
+          <span>2. Xem trước kết quả (Đã trải phẳng &amp; làm sạch nền)</span>
+          <span class="hint" id="previewInfo"></span>
+        </div>
+        <div class="pane-body">
+          <canvas id="previewCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      <div class="drop-box" id="dropBox">
+        <h2>Chọn hoặc kéo thả ảnh tài liệu vào đây</h2>
+        <p>Hỗ trợ chọn nhiều ảnh cùng lúc hoặc nhấn <b>Ctrl+V</b> để dán ảnh.<br>
+        Mọi xử lý diễn ra trực tiếp trên máy tính, không gửi dữ liệu lên mạng.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div id="overlayText" style="font-weight:600">Đang xử lý...</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="hint" id="overlaySub">Vui lòng đợi trong giây lát</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const MAX_LOAD_DIM = 2200;
+  const PREVIEW_MAX_DIM = 900;
+  const EXPORT_MAX_DIM = 2000;
+
+  const pages = [];
+  let activeIdx = -1;
+  let draggingCorner = -1;
+  let pointerPos = null;
+  let previewTimer = null;
+
+  // DOM
+  const fileInput = document.getElementById('fileInput');
+  const btnAdd = document.getElementById('btnAdd');
+  const btnExport = document.getElementById('btnExport');
+  const btnClearAll = document.getElementById('btnClearAll');
+  const pageList = document.getElementById('pageList');
+  const pageCount = document.getElementById('pageCount');
+  const emptyState = document.getElementById('emptyState');
+  const dropBox = document.getElementById('dropBox');
+
+  const filterMode = document.getElementById('filterMode');
+  const chkCleanWrinkle = document.getElementById('chkCleanWrinkle');
+  const cleanStrength = document.getElementById('cleanStrength');
+  const cleanVal = document.getElementById('cleanVal');
+
+  const btnAutoCorner = document.getElementById('btnAutoCorner');
+  const btnFullCorner = document.getElementById('btnFullCorner');
+  const btnRotate = document.getElementById('btnRotate');
+  const btnApplyAll = document.getElementById('btnApplyAll');
+  const pdfSize = document.getElementById('pdfSize');
+  const pdfQuality = document.getElementById('pdfQuality');
+
+  const cropCanvas = document.getElementById('cropCanvas');
+  const cropCtx = cropCanvas.getContext('2d');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const previewCtx = previewCanvas.getContext('2d');
+  const previewInfo = document.getElementById('previewInfo');
+
+  const overlay = document.getElementById('overlay');
+  const overlayText = document.getElementById('overlayText');
+  const overlaySub = document.getElementById('overlaySub');
+  const progressFill = document.getElementById('progressFill');
+
+  function showProgress(title, sub, pct) {
+    overlayText.textContent = title;
+    overlaySub.textContent = sub || '';
+    progressFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    overlay.classList.add('show');
+  }
+  function hideProgress() { overlay.classList.remove('show'); }
+  function yieldFrame() { return new Promise(r => setTimeout(r, 15)); }
+
+  // =========================================================
+  // 1. NẠP ẢNH & TẠO TRANG
+  // =========================================================
+  async function addFiles(fileList) {
+    const valid = Array.from(fileList).filter(f => f.type && f.type.startsWith('image/'));
+    if (!valid.length) return;
+    showProgress('Đang nạp ảnh...', '', 0);
+    for (let i = 0; i < valid.length; i++) {
+      const f = valid[i];
+      showProgress(`Đang nạp ảnh (${i + 1}/${valid.length})`, f.name, (i / valid.length) * 100);
+      await yieldFrame();
+      try {
+        const page = await loadImageToPage(f);
+        pages.push(page);
+      } catch (e) {
+        console.error('Lỗi đọc ảnh:', f.name, e);
+      }
+    }
+    hideProgress();
+    if (activeIdx === -1 && pages.length > 0) activeIdx = 0;
+    refreshUI();
+  }
+
+  function loadImageToPage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        const scale = Math.min(1, MAX_LOAD_DIM / Math.max(w, h));
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+
+        const srcCanvas = document.createElement('canvas');
+        srcCanvas.width = w;
+        srcCanvas.height = h;
+        srcCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+        const thumbCanvas = document.createElement('canvas');
+        const tScale = Math.min(96 / w, 128 / h);
+        thumbCanvas.width = Math.max(1, Math.round(w * tScale));
+        thumbCanvas.height = Math.max(1, Math.round(h * tScale));
+        thumbCanvas.getContext('2d').drawImage(srcCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+
+        const corners = detectCorners(srcCanvas);
+        resolve({
+          id: Date.now() + Math.random(),
+          name: file.name || `Ảnh ${pages.length + 1}`,
+          canvas: srcCanvas,
+          thumbUrl: thumbCanvas.toDataURL('image/jpeg', 0.7),
+          corners: corners,
+          settings: {
+            mode: filterMode.value,
+            cleanWrinkle: chkCleanWrinkle.checked,
+            cleanStrength: parseInt(cleanStrength.value, 10)
+          }
+        });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Không đọc được ảnh')); };
+      img.src = url;
+    });
+  }
+
+  // =========================================================
+  // 2. TỰ ĐỘNG NHẬN DIỆN 4 GÓC TỜ GIẤY
+  // =========================================================
+  function detectCorners(srcCanvas) {
+    const W = srcCanvas.width, H = srcCanvas.height;
+    const defaultQuad = () => [
+      { x: W * 0.04, y: H * 0.04 },
+      { x: W * 0.96, y: H * 0.04 },
+      { x: W * 0.96, y: H * 0.96 },
+      { x: W * 0.04, y: H * 0.96 }
+    ];
+
+    const maxSide = 260;
+    const scale = Math.min(1, maxSide / Math.max(W, H));
+    const sw = Math.max(20, Math.round(W * scale));
+    const sh = Math.max(20, Math.round(H * scale));
+
+    const tmp = document.createElement('canvas');
+    tmp.width = sw; tmp.height = sh;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(srcCanvas, 0, 0, sw, sh);
+    const data = tctx.getImageData(0, 0, sw, sh).data;
+
+    const gray = new Float32Array(sw * sh);
+    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+      gray[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    }
+
+    const blur = new Float32Array(sw * sh);
+    for (let y = 1; y < sh - 1; y++) {
+      for (let x = 1; x < sw - 1; x++) {
+        let sum = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) sum += gray[(y + dy) * sw + (x + dx)];
+        }
+        blur[y * sw + x] = sum / 9;
+      }
+    }
+
+    let centerSum = 0, centerCnt = 0, borderSum = 0, borderCnt = 0;
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const v = blur[y * sw + x];
+        if (x > sw * 0.3 && x < sw * 0.7 && y > sh * 0.3 && y < sh * 0.7) {
+          centerSum += v; centerCnt++;
+        } else if (x < sw * 0.08 || x > sw * 0.92 || y < sh * 0.08 || y > sh * 0.92) {
+          borderSum += v; borderCnt++;
+        }
+      }
+    }
+    const centerAvg = centerSum / Math.max(1, centerCnt);
+    const borderAvg = borderSum / Math.max(1, borderCnt);
+
+    if (centerAvg - borderAvg < 16) return defaultQuad();
+
+    const thresh = borderAvg + (centerAvg - borderAvg) * 0.45;
+    let seedX = Math.floor(sw / 2), seedY = Math.floor(sh / 2), bestVal = -1;
+    for (let y = Math.floor(sh * 0.35); y < Math.floor(sh * 0.65); y++) {
+      for (let x = Math.floor(sw * 0.35); x < Math.floor(sw * 0.65); x++) {
+        const v = blur[y * sw + x];
+        if (v > bestVal) { bestVal = v; seedX = x; seedY = y; }
+      }
+    }
+    if (bestVal < thresh) return defaultQuad();
+
+    const visited = new Uint8Array(sw * sh);
+    const qx = new Int32Array(sw * sh);
+    const qy = new Int32Array(sw * sh);
+    let head = 0, tail = 0;
+    visited[seedY * sw + seedX] = 1;
+    qx[tail] = seedX; qy[tail] = seedY; tail++;
+
+    let minSum = 1e9, maxSum = -1e9, minDiff = 1e9, maxDiff = -1e9;
+    let tl = null, tr = null, br = null, bl = null;
+
+    while (head < tail) {
+      const cx = qx[head], cy = qy[head]; head++;
+      const s = cx + cy, d = cx - cy;
+      if (s < minSum) { minSum = s; tl = { x: cx, y: cy }; }
+      if (d > maxDiff) { maxDiff = d; tr = { x: cx, y: cy }; }
+      if (s > maxSum) { maxSum = s; br = { x: cx, y: cy }; }
+      if (d < minDiff) { minDiff = d; bl = { x: cx, y: cy }; }
+
+      const nbs = [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]];
+      for (let k = 0; k < 4; k++) {
+        const nx = nbs[k][0], ny = nbs[k][1];
+        if (nx >= 1 && nx < sw - 1 && ny >= 1 && ny < sh - 1) {
+          const idx = ny * sw + nx;
+          if (!visited[idx] && blur[idx] >= thresh) {
+            visited[idx] = 1;
+            qx[tail] = nx; qy[tail] = ny; tail++;
+          }
+        }
+      }
+    }
+
+    const ratio = tail / (sw * sh);
+    if (ratio < 0.15 || ratio > 0.98 || !tl || !tr || !br || !bl) return defaultQuad();
+
+    const inv = 1 / scale;
+    const clamp = (v, m) => Math.max(0, Math.min(m, v));
+    return [
+      { x: clamp(tl.x * inv, W), y: clamp(tl.y * inv, H) },
+      { x: clamp(tr.x * inv, W), y: clamp(tr.y * inv, H) },
+      { x: clamp(br.x * inv, W), y: clamp(br.y * inv, H) },
+      { x: clamp(bl.x * inv, W), y: clamp(bl.y * inv, H) }
+    ];
+  }
+
+  // =========================================================
+  // 3. KÉO PHẲNG (HOMOGRAPHY) & KHỬ NẾP NHĂN / Ố NỀN
+  // =========================================================
+  function solveHomography(srcPts, dstW, dstH) {
+    const dstPts = [
+      { x: 0, y: 0 }, { x: dstW, y: 0 },
+      { x: dstW, y: dstH }, { x: 0, y: dstH }
+    ];
+    const A = [];
+    for (let i = 0; i < 4; i++) {
+      const u = dstPts[i].x, v = dstPts[i].y;
+      const x = srcPts[i].x, y = srcPts[i].y;
+      A.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x]);
+      A.push([0, 0, 0, u, v, 1, -u * y, -v * y, y]);
+    }
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      let maxRow = i;
+      for (let k = i + 1; k < n; k++) {
+        if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+      }
+      const tmp = A[i]; A[i] = A[maxRow]; A[maxRow] = tmp;
+      const pivot = A[i][i] || 1e-12;
+      for (let j = i; j <= n; j++) A[i][j] /= pivot;
+      for (let k = 0; k < n; k++) {
+        if (k === i) continue;
+        const factor = A[k][i];
+        for (let j = i; j <= n; j++) A[k][j] -= factor * A[i][j];
+      }
+    }
+    return [A[0][8], A[1][8], A[2][8], A[3][8], A[4][8], A[5][8], A[6][8], A[7][8]];
+  }
+
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function renderProcessedPage(page, maxDim) {
+    const pts = page.corners;
+    const rawW = Math.max(dist(pts[0], pts[1]), dist(pts[3], pts[2]));
+    const rawH = Math.max(dist(pts[0], pts[3]), dist(pts[1], pts[2]));
+    const scale = Math.min(1, maxDim / Math.max(rawW, rawH, 1));
+    const dstW = Math.max(16, Math.round(rawW * scale));
+    const dstH = Math.max(16, Math.round(rawH * scale));
+
+    const srcW = page.canvas.width;
+    const srcH = page.canvas.height;
+    const srcData = page.canvas.getContext('2d').getImageData(0, 0, srcW, srcH).data;
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = dstW;
+    outCanvas.height = dstH;
+    const outCtx = outCanvas.getContext('2d');
+    const outImg = outCtx.createImageData(dstW, dstH);
+    const dst = outImg.data;
+
+    const h = solveHomography(pts, dstW, dstH);
+
+    for (let v = 0; v < dstH; v++) {
+      const h1v_h2 = h[1] * v + h[2];
+      const h4v_h5 = h[4] * v + h[5];
+      const h7v_1  = h[7] * v + 1;
+      for (let u = 0; u < dstW; u++) {
+        const denom = h[6] * u + h7v_1;
+        const sx = (h[0] * u + h1v_h2) / denom;
+        const sy = (h[3] * u + h4v_h5) / denom;
+        const di = (v * dstW + u) * 4;
+
+        if (sx >= 0 && sx < srcW - 1 && sy >= 0 && sy < srcH - 1) {
+          const x0 = sx | 0, y0 = sy | 0;
+          const fx = sx - x0, fy = sy - y0;
+          const i00 = (y0 * srcW + x0) * 4;
+          const i10 = i00 + 4;
+          const i01 = i00 + srcW * 4;
+          const i11 = i01 + 4;
+          const w00 = (1 - fx) * (1 - fy);
+          const w10 = fx * (1 - fy);
+          const w01 = (1 - fx) * fy;
+          const w11 = fx * fy;
+
+          dst[di]     = srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11;
+          dst[di + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+          dst[di + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+          dst[di + 3] = 255;
+        } else {
+          dst[di] = dst[di + 1] = dst[di + 2] = 255;
+          dst[di + 3] = 255;
+        }
+      }
+    }
+    outCtx.putImageData(outImg, 0, 0);
+
+    const { mode, cleanWrinkle, cleanStrength } = page.settings;
+    if (mode !== 'original' || (cleanWrinkle && cleanStrength > 0)) {
+      // Ước lượng nền cục bộ mịn hơn để bám sát nếp nhăn/gấp giấy
+      const div = cleanWrinkle ? 16 : 26;
+      const bgData = estimateBackground(outCanvas, dstW, dstH, div);
+      applyDocumentFilters(outImg.data, bgData, dstW, dstH, mode, cleanWrinkle, cleanStrength);
+      outCtx.putImageData(outImg, 0, 0);
+    }
+
+    return outCanvas;
+  }
+
+  function estimateBackground(canvas, w, h, div) {
+    const bw = Math.max(20, Math.round(w / div));
+    const bh = Math.max(20, Math.round(h / div));
+    const small = document.createElement('canvas');
+    small.width = bw; small.height = bh;
+    const sctx = small.getContext('2d');
+    sctx.drawImage(canvas, 0, 0, bw, bh);
+    const sImg = sctx.getImageData(0, 0, bw, bh);
+    const sd = sImg.data;
+    const dilated = new Uint8ClampedArray(sd.length);
+
+    // Lọc cực đại 3x3 để lấy đúng độ sáng nền giấy, loại bỏ nét chữ
+    for (let y = 0; y < bh; y++) {
+      for (let x = 0; x < bw; x++) {
+        let mr = 0, mg = 0, mb = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = Math.max(0, Math.min(bh - 1, y + dy));
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = Math.max(0, Math.min(bw - 1, x + dx));
+            const idx = (ny * bw + nx) * 4;
+            if (sd[idx] > mr) mr = sd[idx];
+            if (sd[idx + 1] > mg) mg = sd[idx + 1];
+            if (sd[idx + 2] > mb) mb = sd[idx + 2];
+          }
+        }
+        const di = (y * bw + x) * 4;
+        dilated[di] = mr; dilated[di + 1] = mg; dilated[di + 2] = mb; dilated[di + 3] = 255;
+      }
+    }
+    sImg.data.set(dilated);
+    sctx.putImageData(sImg, 0, 0);
+
+    const fullBg = document.createElement('canvas');
+    fullBg.width = w; fullBg.height = h;
+    const fctx = fullBg.getContext('2d');
+    fctx.imageSmoothingEnabled = true;
+    fctx.drawImage(small, 0, 0, w, h);
+    return fctx.getImageData(0, 0, w, h).data;
+  }
+
+  function applyDocumentFilters(data, bg, w, h, mode, cleanWrinkle, strength) {
+    const total = w * h;
+    const lumArr = new Float32Array(total);
+    const normR = new Float32Array(total);
+    const normG = new Float32Array(total);
+    const normB = new Float32Array(total);
+
+    // Bước 1: Chuẩn hóa ánh sáng theo nền cục bộ (khử bóng đổ lớn & nếp gấp)
+    for (let i = 0; i < total; i++) {
+      const p = i * 4;
+      const r = Math.min(255, (data[p] / Math.max(bg[p], 25)) * 255);
+      const g = Math.min(255, (data[p + 1] / Math.max(bg[p + 1], 25)) * 255);
+      const b = Math.min(255, (data[p + 2] / Math.max(bg[p + 2], 25)) * 255);
+      normR[i] = r; normG[i] = g; normB[i] = b;
+      lumArr[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+    }
+
+    // Bước 2: Nếu bật Khử nếp nhăn -> tính Integral Image để lấy độ sáng trung bình cục bộ
+    let integral = null;
+    const radius = Math.max(10, Math.round(Math.min(w, h) * 0.018));
+    if (cleanWrinkle && strength > 0) {
+      integral = new Float64Array((w + 1) * (h + 1));
+      const stride = w + 1;
+      for (let y = 0; y < h; y++) {
+        let rowSum = 0;
+        const yOff = y * w;
+        const iRow = (y + 1) * stride;
+        const pRow = y * stride;
+        for (let x = 0; x < w; x++) {
+          rowSum += lumArr[yOff + x];
+          integral[iRow + x + 1] = integral[pRow + x + 1] + rowSum;
+        }
+      }
+    }
+
+    // Tham số khử nếp nhăn theo thanh trượt (0..100)
+    const s = strength / 100; // 0..1
+    const whiteFloor = 232 - s * 62;      // Độ sáng tối thiểu để coi là bóng nhăn (232 -> 170)
+    const localDiffLimit = 8 + s * 22;    // Độ chênh lệch tối đa so với vùng quanh nó (8 -> 30)
+    const chromaKeep = 38;                // Giữ lại vùng có màu đậm (con dấu đỏ, chữ ký xanh)
+
+    const stride = w + 1;
+
+    for (let y = 0; y < h; y++) {
+      const y1 = Math.max(0, y - radius);
+      const y2 = Math.min(h - 1, y + radius);
+      const row1 = y1 * stride;
+      const row2 = (y2 + 1) * stride;
+
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const p = i * 4;
+        let r = normR[i], g = normG[i], b = normB[i];
+        const lum = lumArr[i];
+
+        // Khử bóng nếp nhăn / vết ố loang xám cục bộ
+        let cleanFactor = 0; // 0 = giữ nguyên, 1 = đẩy hẳn về trắng
+        if (integral) {
+          const x1 = Math.max(0, x - radius);
+          const x2 = Math.min(w - 1, x + radius);
+          const area = (x2 - x1 + 1) * (y2 - y1 + 1);
+          const sum = integral[row2 + x2 + 1] - integral[row1 + x2 + 1] - integral[row2 + x1] + integral[row1 + x1];
+          const localMean = sum / area;
+          const diff = localMean - lum; // Chữ in sắc nét sẽ có diff lớn; nếp nhăn mờ có diff nhỏ
+
+          const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+          const isNeutral = chroma < chromaKeep; // Nếp nhăn/vết ố có màu xám/nâu nhạt
+
+          if (isNeutral && lum > whiteFloor && diff < localDiffLimit) {
+            // Chuyển mượt về trắng để không bị răng cưa quanh chữ
+            const fLum = Math.min(1, (lum - whiteFloor) / 28);
+            const fDiff = Math.min(1, (localDiffLimit - diff) / 14);
+            cleanFactor = fLum * fDiff;
+          }
+        }
+
+        if (mode === 'scan') {
+          const enhance = (v) => {
+            if (v > 226) return 255;
+            const c = (v - 128) * 1.28 + 136;
+            return c < 0 ? 0 : c > 255 ? 255 : c;
+          };
+          r = enhance(r); g = enhance(g); b = enhance(b);
+          if (cleanFactor > 0) {
+            r = r + (255 - r) * cleanFactor;
+            g = g + (255 - g) * cleanFactor;
+            b = b + (255 - b) * cleanFactor;
+          }
+          data[p] = r; data[p + 1] = g; data[p + 2] = b;
+        } else if (mode === 'bw') {
+          let v = lum > 195 ? 255 : (lum < 95 ? 0 : (lum - 95) * 2.55);
+          if (cleanFactor > 0) v = v + (255 - v) * cleanFactor;
+          data[p] = data[p + 1] = data[p + 2] = v;
+        } else {
+          // Chế độ giữ màu gốc nhưng vẫn làm phẳng ánh sáng & xóa bóng nhăn nếu bật
+          if (cleanFactor > 0) {
+            data[p]     = data[p]     + (255 - data[p])     * cleanFactor * 0.85;
+            data[p + 1] = data[p + 1] + (255 - data[p + 1]) * cleanFactor * 0.85;
+            data[p + 2] = data[p + 2] + (255 - data[p + 2]) * cleanFactor * 0.85;
+          }
+        }
+      }
+    }
+  }
+
+  // =========================================================
+  // 4. VẼ KHUNG CHỈNH 4 GÓC & KÍNH LÚP
+  // =========================================================
+  function drawCropEditor() {
+    if (activeIdx < 0 || !pages[activeIdx]) return;
+    const page = pages[activeIdx];
+    const src = page.canvas;
+    const wrap = document.getElementById('cropWrap');
+    const maxW = Math.max(200, wrap.clientWidth - 16);
+    const maxH = Math.max(200, wrap.clientHeight - 16);
+    const scale = Math.min(maxW / src.width, maxH / src.height);
+
+    const cw = Math.round(src.width * scale);
+    const ch = Math.round(src.height * scale);
+    if (cropCanvas.width !== cw || cropCanvas.height !== ch) {
+      cropCanvas.width = cw;
+      cropCanvas.height = ch;
+    }
+
+    cropCtx.clearRect(0, 0, cw, ch);
+    cropCtx.drawImage(src, 0, 0, cw, ch);
+
+    const pts = page.corners.map(p => ({ x: p.x * scale, y: p.y * scale }));
+
+    cropCtx.save();
+    cropCtx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    cropCtx.beginPath();
+    cropCtx.rect(0, 0, cw, ch);
+    cropCtx.moveTo(pts[0].x, pts[0].y);
+    cropCtx.lineTo(pts[1].x, pts[1].y);
+    cropCtx.lineTo(pts[2].x, pts[2].y);
+    cropCtx.lineTo(pts[3].x, pts[3].y);
+    cropCtx.closePath();
+    cropCtx.fill('evenodd');
+    cropCtx.restore();
+
+    cropCtx.strokeStyle = '#38bdf8';
+    cropCtx.lineWidth = 2;
+    cropCtx.beginPath();
+    cropCtx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < 4; i++) cropCtx.lineTo(pts[i].x, pts[i].y);
+    cropCtx.closePath();
+    cropCtx.stroke();
+
+    pts.forEach((p, idx) => {
+      cropCtx.beginPath();
+      cropCtx.arc(p.x, p.y, draggingCorner === idx ? 10 : 8, 0, Math.PI * 2);
+      cropCtx.fillStyle = draggingCorner === idx ? '#facc15' : '#3b82f6';
+      cropCtx.fill();
+      cropCtx.lineWidth = 2;
+      cropCtx.strokeStyle = '#ffffff';
+      cropCtx.stroke();
+    });
+
+    if (draggingCorner !== -1 && pointerPos) {
+      const pt = page.corners[draggingCorner];
+      const lr = 56;
+      const lx = pts[draggingCorner].x > cw / 2 ? lr + 14 : cw - lr - 14;
+      const ly = lr + 14;
+      const zoom = 2.2;
+      const sampleR = lr / zoom;
+
+      cropCtx.save();
+      cropCtx.beginPath();
+      cropCtx.arc(lx, ly, lr, 0, Math.PI * 2);
+      cropCtx.clip();
+      cropCtx.fillStyle = '#000';
+      cropCtx.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
+      cropCtx.drawImage(
+        src,
+        pt.x - sampleR, pt.y - sampleR, sampleR * 2, sampleR * 2,
+        lx - lr, ly - lr, lr * 2, lr * 2
+      );
+      cropCtx.strokeStyle = '#facc15';
+      cropCtx.lineWidth = 1.5;
+      cropCtx.beginPath();
+      cropCtx.moveTo(lx - 14, ly); cropCtx.lineTo(lx + 14, ly);
+      cropCtx.moveTo(lx, ly - 14); cropCtx.lineTo(lx, ly + 14);
+      cropCtx.stroke();
+      cropCtx.restore();
+
+      cropCtx.beginPath();
+      cropCtx.arc(lx, ly, lr, 0, Math.PI * 2);
+      cropCtx.lineWidth = 3;
+      cropCtx.strokeStyle = '#facc15';
+      cropCtx.stroke();
+    }
+  }
+
+  function schedulePreview(immediate) {
+    if (previewTimer) clearTimeout(previewTimer);
+    if (immediate) updatePreview();
+    else previewTimer = setTimeout(updatePreview, 120);
+  }
+
+  function updatePreview() {
+    if (activeIdx < 0 || !pages[activeIdx]) return;
+    const page = pages[activeIdx];
+    const out = renderProcessedPage(page, PREVIEW_MAX_DIM);
+    previewCanvas.width = out.width;
+    previewCanvas.height = out.height;
+    previewCtx.clearRect(0, 0, out.width, out.height);
+    previewCtx.drawImage(out, 0, 0);
+    previewInfo.textContent = `${out.width} × ${out.height}px`;
+  }
+
+  function getCanvasCoord(e) {
+    const rect = cropCanvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      cx: (clientX - rect.left) * (cropCanvas.width / rect.width),
+      cy: (clientY - rect.top) * (cropCanvas.height / rect.height)
+    };
+  }
+
+  function onPointerDown(e) {
+    if (activeIdx < 0) return;
+    const page = pages[activeIdx];
+    const scale = cropCanvas.width / page.canvas.width;
+    const { cx, cy } = getCanvasCoord(e);
+    let best = -1, bestDist = 26;
+    page.corners.forEach((p, idx) => {
+      const d = Math.hypot(p.x * scale - cx, p.y * scale - cy);
+      if (d < bestDist) { bestDist = d; best = idx; }
+    });
+    if (best !== -1) {
+      e.preventDefault();
+      draggingCorner = best;
+      pointerPos = { cx, cy };
+      drawCropEditor();
+    }
+  }
+
+  function onPointerMove(e) {
+    if (draggingCorner === -1 || activeIdx < 0) return;
+    e.preventDefault();
+    const page = pages[activeIdx];
+    const scale = cropCanvas.width / page.canvas.width;
+    const { cx, cy } = getCanvasCoord(e);
+    pointerPos = { cx, cy };
+    page.corners[draggingCorner] = {
+      x: Math.max(0, Math.min(page.canvas.width, cx / scale)),
+      y: Math.max(0, Math.min(page.canvas.height, cy / scale))
+    };
+    drawCropEditor();
+    schedulePreview(false);
+  }
+
+  function onPointerUp() {
+    if (draggingCorner === -1) return;
+    draggingCorner = -1;
+    pointerPos = null;
+    drawCropEditor();
+    schedulePreview(true);
+  }
+
+  cropCanvas.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+  cropCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
+  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  window.addEventListener('touchend', onPointerUp);
+
+  // =========================================================
+  // 5. GIAO DIỆN DANH SÁCH TRANG & CÔNG CỤ
+  // =========================================================
+  function getPageSubText(s) {
+    const modeLabel = s.mode === 'scan' ? 'Scan' : s.mode === 'bw' ? 'B&W' : 'Gốc';
+    return s.cleanWrinkle ? `${modeLabel} • Khử nhăn ${s.cleanStrength}%` : modeLabel;
+  }
+
+  function refreshUI() {
+    pageCount.textContent = pages.length;
+    btnExport.disabled = pages.length === 0;
+    btnClearAll.disabled = pages.length === 0;
+    btnExport.textContent = `Xuất file PDF (${pages.length} trang)`;
+    emptyState.style.display = pages.length === 0 ? 'flex' : 'none';
+
+    pageList.innerHTML = '';
+    pages.forEach((p, idx) => {
+      const div = document.createElement('div');
+      div.className = 'page-item' + (idx === activeIdx ? ' active' : '');
+      div.onclick = () => selectPage(idx);
+
+      div.innerHTML = `
+        <img class="page-thumb" src="${p.thumbUrl}" alt="">
+        <div class="page-meta">
+          <div class="page-title" title="${escapeHtml(p.name)}">Trang ${idx + 1}</div>
+          <div class="page-sub">${getPageSubText(p.settings)}</div>
+          <div class="page-btns">
+            <button data-act="up" title="Lên">↑</button>
+            <button data-act="down" title="Xuống">↓</button>
+            <button data-act="del" class="btn-danger" title="Xóa">✕</button>
+          </div>
+        </div>
+      `;
+      div.querySelector('[data-act="up"]').onclick = (e) => { e.stopPropagation(); movePage(idx, -1); };
+      div.querySelector('[data-act="down"]').onclick = (e) => { e.stopPropagation(); movePage(idx, 1); };
+      div.querySelector('[data-act="del"]').onclick = (e) => { e.stopPropagation(); deletePage(idx); };
+      pageList.appendChild(div);
+    });
+
+    if (activeIdx >= 0 && pages[activeIdx]) {
+      syncControlsFromPage(pages[activeIdx]);
+      drawCropEditor();
+      schedulePreview(true);
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function selectPage(idx) { activeIdx = idx; refreshUI(); }
+
+  function movePage(idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= pages.length) return;
+    const tmp = pages[idx]; pages[idx] = pages[target]; pages[target] = tmp;
+    if (activeIdx === idx) activeIdx = target;
+    else if (activeIdx === target) activeIdx = idx;
+    refreshUI();
+  }
+
+  function deletePage(idx) {
+    pages.splice(idx, 1);
+    if (pages.length === 0) activeIdx = -1;
+    else if (activeIdx >= pages.length) activeIdx = pages.length - 1;
+    refreshUI();
+  }
+
+  function syncControlsFromPage(page) {
+    filterMode.value = page.settings.mode;
+    chkCleanWrinkle.checked = page.settings.cleanWrinkle;
+    cleanStrength.value = page.settings.cleanStrength;
+    cleanVal.textContent = page.settings.cleanStrength;
+  }
+
+  function onSettingsChange() {
+    cleanVal.textContent = cleanStrength.value;
+    if (activeIdx < 0) return;
+    const s = pages[activeIdx].settings;
+    s.mode = filterMode.value;
+    s.cleanWrinkle = chkCleanWrinkle.checked;
+    s.cleanStrength = parseInt(cleanStrength.value, 10);
+    const items = pageList.querySelectorAll('.page-sub');
+    if (items[activeIdx]) items[activeIdx].textContent = getPageSubText(s);
+    schedulePreview(false);
+  }
+
+  filterMode.addEventListener('change', onSettingsChange);
+  chkCleanWrinkle.addEventListener('change', onSettingsChange);
+  cleanStrength.addEventListener('input', onSettingsChange);
+
+  btnAutoCorner.addEventListener('click', () => {
+    if (activeIdx < 0) return;
+    pages[activeIdx].corners = detectCorners(pages[activeIdx].canvas);
+    drawCropEditor();
+    schedulePreview(true);
+  });
+
+  btnFullCorner.addEventListener('click', () => {
+    if (activeIdx < 0) return;
+    const c = pages[activeIdx].canvas;
+    pages[activeIdx].corners = [
+      { x: 0, y: 0 }, { x: c.width, y: 0 },
+      { x: c.width, y: c.height }, { x: 0, y: c.height }
+    ];
+    drawCropEditor();
+    schedulePreview(true);
+  });
+
+  btnRotate.addEventListener('click', () => {
+    if (activeIdx < 0) return;
+    const p = pages[activeIdx];
+    const oldW = p.canvas.width, oldH = p.canvas.height;
+    const rot = document.createElement('canvas');
+    rot.width = oldH; rot.height = oldW;
+    const rctx = rot.getContext('2d');
+    rctx.translate(oldH, 0);
+    rctx.rotate(Math.PI / 2);
+    rctx.drawImage(p.canvas, 0, 0);
+    p.canvas = rot;
+
+    const nc = p.corners.map(pt => ({ x: oldH - pt.y, y: pt.x }));
+    p.corners = [nc[3], nc[0], nc[1], nc[2]];
+
+    const thumb = document.createElement('canvas');
+    const ts = Math.min(96 / rot.width, 128 / rot.height);
+    thumb.width = Math.max(1, Math.round(rot.width * ts));
+    thumb.height = Math.max(1, Math.round(rot.height * ts));
+    thumb.getContext('2d').drawImage(rot, 0, 0, thumb.width, thumb.height);
+    p.thumbUrl = thumb.toDataURL('image/jpeg', 0.7);
+    refreshUI();
+  });
+
+  btnApplyAll.addEventListener('click', () => {
+    if (activeIdx < 0) return;
+    const cur = pages[activeIdx].settings;
+    pages.forEach(p => { p.settings = { ...cur }; });
+    refreshUI();
+  });
+
+  btnClearAll.addEventListener('click', () => {
+    if (!pages.length) return;
+    pages.length = 0;
+    activeIdx = -1;
+    refreshUI();
+  });
+
+  btnAdd.addEventListener('click', () => fileInput.click());
+  dropBox.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    addFiles(e.target.files);
+    fileInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(ev => {
+    document.body.addEventListener(ev, e => { e.preventDefault(); dropBox.classList.add('dragover'); });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    document.body.addEventListener(ev, e => { e.preventDefault(); dropBox.classList.remove('dragover'); });
+  });
+  document.body.addEventListener('drop', e => {
+    if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+  });
+
+  window.addEventListener('paste', e => {
+    if (!e.clipboardData || !e.clipboardData.items) return;
+    const imgs = [];
+    for (const item of e.clipboardData.items) {
+      if (item.type.startsWith('image/')) imgs.push(item.getAsFile());
+    }
+    if (imgs.length) addFiles(imgs);
+  });
+
+  window.addEventListener('resize', () => { if (activeIdx >= 0) drawCropEditor(); });
+
+  // =========================================================
+  // 6. TẠO FILE PDF NHIỀU TRANG THUẦN JAVASCRIPT
+  // =========================================================
+  function dataURLToBytes(dataURL) {
+    const b64 = dataURL.split(',')[1];
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  function buildPDF(jpegPages, sizeMode) {
+    const enc = new TextEncoder();
+    const chunks = [];
+    let offset = 0;
+    const offsets = [0];
+
+    const pushStr = (s) => { const b = enc.encode(s); chunks.push(b); offset += b.length; };
+    const pushBytes = (b) => { chunks.push(b); offset += b.length; };
+
+    pushStr('%PDF-1.4\n');
+    pushBytes(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+
+    const n = jpegPages.length;
+    const kids = [];
+    for (let i = 0; i < n; i++) kids.push(`${3 + i * 3} 0 R`);
+
+    offsets.push(offset);
+    pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+    offsets.push(offset);
+    pushStr(`2 0 obj\n<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>\nendobj\n`);
+
+    for (let i = 0; i < n; i++) {
+      const { bytes, width, height } = jpegPages[i];
+      const pageId = 3 + i * 3;
+      const contentId = 4 + i * 3;
+      const imgId = 5 + i * 3;
+
+      let pw, ph, drawW, drawH, offX, offY;
+      if (sizeMode === 'a4') {
+        const landscape = width > height;
+        pw = landscape ? 841.89 : 595.28;
+        ph = landscape ? 595.28 : 841.89;
+        const sc = Math.min(pw / width, ph / height);
+        drawW = width * sc; drawH = height * sc;
+        offX = (pw - drawW) / 2; offY = (ph - drawH) / 2;
+      } else {
+        pw = width * 0.75; ph = height * 0.75;
+        drawW = pw; drawH = ph; offX = 0; offY = 0;
+      }
+
+      offsets.push(offset);
+      pushStr(
+        `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw.toFixed(2)} ${ph.toFixed(2)}] ` +
+        `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
+      );
+
+      const stream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${offX.toFixed(2)} ${offY.toFixed(2)} cm\n/Im0 Do\nQ\n`;
+      offsets.push(offset);
+      pushStr(`${contentId} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`);
+
+      offsets.push(offset);
+      pushStr(
+        `${imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`
+      );
+      pushBytes(bytes);
+      pushStr('\nendstream\nendobj\n');
+    }
+
+    const xrefOffset = offset;
+    const totalObjs = offsets.length;
+    pushStr(`xref\n0 ${totalObjs}\n`);
+    pushStr('0000000000 65535 f \n');
+    for (let i = 1; i < totalObjs; i++) {
+      pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+    }
+    pushStr(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+    return new Blob(chunks, { type: 'application/pdf' });
+  }
+
+  btnExport.addEventListener('click', async () => {
+    if (!pages.length) return;
+    const quality = parseFloat(pdfQuality.value);
+    const sizeMode = pdfSize.value;
+    const jpegPages = [];
+
+    showProgress('Đang xử lý & tạo PDF...', '', 0);
+    try {
+      for (let i = 0; i < pages.length; i++) {
+        showProgress(
+          `Đang xử lý trang ${i + 1}/${pages.length}`,
+          pages[i].name,
+          ((i + 0.2) / pages.length) * 90
+        );
+        await yieldFrame();
+        const canvas = renderProcessedPage(pages[i], EXPORT_MAX_DIM);
+        const dataURL = canvas.toDataURL('image/jpeg', quality);
+        jpegPages.push({
+          bytes: dataURLToBytes(dataURL),
+          width: canvas.width,
+          height: canvas.height
+        });
+      }
+
+      showProgress('Đang đóng gói file PDF...', 'Sắp hoàn tất', 95);
+      await yieldFrame();
+      const blob = buildPDF(jpegPages, sizeMode);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      a.href = url;
+      a.download = `tai-lieu-scan-${ts}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (err) {
+      alert('Có lỗi khi tạo PDF: ' + err.message);
+    } finally {
+      hideProgress();
+    }
+  });
+})();
+</script>
+</body>
+</html>
