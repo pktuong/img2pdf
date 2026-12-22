@@ -2,12 +2,14 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Scan Tài Liệu &amp; Xuất PDF Offline</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Scan Tài Liệu &amp; Xuất PDF / Ảnh</title>
 <style>
   :root {
     --bg: #0f172a;
     --panel: #1e293b;
+    --panel-2: #162033;
+    --panel-3: #131c2e;
     --panel-light: #334155;
     --border: #475569;
     --text: #f1f5f9;
@@ -16,53 +18,62 @@
     --primary-hover: #2563eb;
     --success: #10b981;
     --success-hover: #059669;
+    --warn: #f59e0b;
     --danger: #ef4444;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     background: var(--bg);
     color: var(--text);
-    height: 100vh;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
     font-size: 13px;
   }
+
+  /* Header */
   header {
     background: var(--panel);
     border-bottom: 1px solid var(--border);
-    padding: 10px 16px;
+    padding: 8px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
     flex-shrink: 0;
   }
-  .brand { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-  .badge {
-    font-size: 11px; font-weight: 600; background: #064e3b; color: #6ee7b7;
-    padding: 2px 7px; border-radius: 99px;
-  }
-  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
   button, select {
     font-family: inherit; font-size: 13px; border-radius: 6px; border: 1px solid var(--border);
-    background: var(--panel-light); color: var(--text); padding: 6px 12px; cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    background: var(--panel-light); color: var(--text); padding: 5px 10px; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    min-height: 30px;
   }
   button:hover:not(:disabled) { background: #475569; }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button:disabled, select:disabled, input:disabled { opacity: 0.42; cursor: not-allowed; }
   .btn-primary { background: var(--primary); border-color: var(--primary); font-weight: 600; }
   .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
   .btn-success { background: var(--success); border-color: var(--success); font-weight: 600; color: #fff; }
   .btn-success:hover:not(:disabled) { background: var(--success-hover); }
+  .btn-active { background: var(--warn) !important; border-color: var(--warn) !important; color: #0f172a !important; font-weight: 700; }
   .btn-danger { background: transparent; border-color: var(--danger); color: #fca5a5; }
   .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.2); }
-  .btn-sm { padding: 4px 8px; font-size: 12px; }
+  .btn-sm { padding: 4px 8px; font-size: 12px; min-height: 27px; }
 
-  .main { display: flex; flex: 1; min-height: 0; }
+  /* Layout */
+  .main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+
+  /* Sidebar / Page list */
   .sidebar {
-    width: 220px;
+    width: 235px;
     background: var(--panel);
     border-right: 1px solid var(--border);
     display: flex;
@@ -70,70 +81,156 @@
     flex-shrink: 0;
   }
   .sidebar-header {
-    padding: 10px 12px;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-weight: 600;
+    flex-shrink: 0;
   }
   .page-list {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 8px;
     display: flex;
     flex-direction: column;
     gap: 8px;
+    position: relative;
   }
   .page-item {
     background: var(--bg);
     border: 2px solid transparent;
-    border-radius: 6px;
+    border-radius: 7px;
     padding: 6px;
     cursor: pointer;
     display: flex;
-    gap: 8px;
+    gap: 7px;
     align-items: center;
+    position: relative;
+    transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+    user-select: none;
   }
   .page-item.active { border-color: var(--primary); background: #172554; }
+  .page-item.is-dragging { opacity: 0.35; border-style: dashed; border-color: var(--warn); }
+  .page-item.drop-before { box-shadow: 0 -3px 0 0 var(--warn); }
+  .page-item.drop-after { box-shadow: 0 3px 0 0 var(--warn); }
+
+  .drag-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 46px;
+    border-radius: 4px;
+    color: var(--muted);
+    background: rgba(255,255,255,0.04);
+    cursor: grab;
+    font-size: 16px;
+    line-height: 1;
+    flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
+  }
+  .drag-handle:hover { color: var(--text); background: rgba(255,255,255,0.1); }
+  .drag-handle:active { cursor: grabbing; color: var(--warn); }
+
   .page-thumb {
-    width: 48px; height: 64px; object-fit: cover; border-radius: 3px;
-    background: #000; flex-shrink: 0;
+    width: 44px; height: 58px; object-fit: cover; border-radius: 3px;
+    background: #000; flex-shrink: 0; pointer-events: none;
   }
   .page-meta { flex: 1; min-width: 0; }
   .page-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .page-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .page-btns { display: flex; gap: 4px; margin-top: 5px; }
-  .page-btns button { padding: 2px 6px; font-size: 11px; }
+  .page-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page-del { padding: 2px 6px; min-height: 24px; font-size: 11px; flex-shrink: 0; }
 
+  .drag-ghost {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.92;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.6);
+    border: 2px solid var(--warn) !important;
+    background: #1e293b !important;
+    transform: scale(1.03);
+  }
+
+  /* Workspace */
   .workspace {
     flex: 1;
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
     position: relative;
   }
-  .toolbar {
-    background: #162033;
+  .toolbar, .quality-bar {
     border-bottom: 1px solid var(--border);
-    padding: 8px 14px;
+    padding: 6px 12px;
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 6px 10px;
     align-items: center;
+    flex-shrink: 0;
   }
+  .toolbar { background: var(--panel-2); }
+  .quality-bar { background: var(--panel-3); font-size: 12px; }
   .tool-group {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding-right: 12px;
+    gap: 6px;
+    padding-right: 10px;
     border-right: 1px solid var(--border);
+    flex-wrap: wrap;
   }
   .tool-group:last-child { border-right: none; padding-right: 0; }
-  .tool-group label { display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .tool-group label, .quality-bar label {
+    display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  .val-chip {
+    min-width: 26px; text-align: right; color: #93c5fd; font-variant-numeric: tabular-nums; font-size: 11px;
+  }
   input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
-  input[type="range"] { width: 100px; accent-color: var(--primary); cursor: pointer; }
+  input[type="range"] { width: 78px; accent-color: var(--primary); cursor: pointer; }
+  .ctrl-dim { opacity: 0.42; }
 
+  .eraser-bar {
+    background: #1f2437;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 12px;
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .eraser-bar.show { display: flex; }
+  .eraser-tip { font-size: 11px; color: #fcd34d; }
+
+  /* Mobile Tabs (hidden on desktop) */
+  .mobile-tabs {
+    display: none;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 5px 8px;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .mobile-tabs button {
+    flex: 1;
+    font-weight: 600;
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--muted);
+  }
+  .mobile-tabs button.tab-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  /* Canvases */
   .canvas-area {
     flex: 1;
     display: grid;
@@ -142,9 +239,6 @@
     padding: 10px;
     min-height: 0;
     background: #090e1a;
-  }
-  @media (max-width: 900px) {
-    .canvas-area { grid-template-columns: 1fr; overflow-y: auto; }
   }
   .pane {
     background: #111827;
@@ -165,7 +259,9 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
   }
   .pane-body {
     flex: 1;
@@ -175,6 +271,7 @@
     position: relative;
     overflow: hidden;
     padding: 8px;
+    min-height: 0;
   }
   canvas {
     max-width: 100%;
@@ -184,6 +281,19 @@
     touch-action: none;
   }
   #cropCanvas { cursor: crosshair; }
+  #previewCanvas.eraser-on { cursor: none; }
+
+  #brushCursor {
+    position: fixed;
+    pointer-events: none;
+    border: 2px solid #f59e0b;
+    background: rgba(245, 158, 11, 0.16);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+    z-index: 80;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.65);
+  }
 
   .empty-state {
     position: absolute;
@@ -194,111 +304,273 @@
     justify-content: center;
     gap: 12px;
     background: var(--bg);
-    z-index: 10;
+    z-index: 20;
     text-align: center;
     padding: 20px;
   }
   .drop-box {
     border: 2px dashed var(--border);
     border-radius: 12px;
-    padding: 40px 50px;
+    padding: 36px 40px;
     background: var(--panel);
     cursor: pointer;
+    max-width: 480px;
+    width: 100%;
     transition: border-color 0.2s, background 0.2s;
   }
   .drop-box:hover, .drop-box.dragover { border-color: var(--primary); background: #172554; }
-  .drop-box h2 { font-size: 18px; margin-bottom: 8px; }
+  .drop-box h2 { font-size: 17px; margin-bottom: 8px; }
   .drop-box p { color: var(--muted); line-height: 1.5; }
 
   .overlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.72);
-    display: none; align-items: center; justify-content: center; z-index: 100;
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: none; align-items: center; justify-content: center; z-index: 200;
+    padding: 16px;
   }
   .overlay.show { display: flex; }
   .modal {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 22px 28px; width: 340px; text-align: center;
+    padding: 22px 24px; width: 100%; max-width: 340px; text-align: center;
   }
   .progress-bar {
     height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 14px 0 8px;
   }
   .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.15s; }
   .hint { font-size: 11px; color: var(--muted); }
+  .hidden { display: none !important; }
+
+  /* RESPONSIVE MOBILE & TABLET NHỎ (<= 900px) */
+  @media (max-width: 900px) {
+    header { padding: 7px 10px; gap: 6px; }
+    .brand { font-size: 14px; }
+    .header-actions { width: 100%; justify-content: space-between; }
+    .header-actions select, .header-actions button {
+      font-size: 12px; padding: 5px 8px; min-height: 32px;
+    }
+    #btnExport { flex: 1; text-align: center; }
+
+    .main { flex-direction: column; }
+    .workspace { order: 1; }
+    .sidebar {
+      order: 2;
+      width: 100%;
+      border-right: none;
+      border-top: 1px solid var(--border);
+      max-height: 116px;
+    }
+    .sidebar-header { padding: 4px 10px; font-size: 12px; }
+    .page-list {
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 5px 8px;
+      gap: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .page-item {
+      flex-direction: column;
+      width: 78px;
+      flex-shrink: 0;
+      padding: 4px;
+      gap: 3px;
+      align-items: center;
+    }
+    .page-item.drop-before { box-shadow: -3px 0 0 0 var(--warn); }
+    .page-item.drop-after { box-shadow: 3px 0 0 0 var(--warn); }
+    .drag-handle {
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 22px; height: 22px;
+      font-size: 13px;
+      background: rgba(15,23,42,0.82);
+      border: 1px solid rgba(255,255,255,0.15);
+      z-index: 2;
+    }
+    .page-del {
+      position: absolute;
+      top: 3px; right: 3px;
+      width: 22px; height: 22px;
+      min-height: 22px;
+      padding: 0;
+      background: rgba(15,23,42,0.82) !important;
+      z-index: 2;
+    }
+    .page-thumb { width: 52px; height: 48px; }
+    .page-meta { width: 100%; text-align: center; }
+    .page-title { font-size: 11px; }
+    .page-sub { display: none; }
+
+    .toolbar, .quality-bar {
+      padding: 5px 8px;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tool-group {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+      padding-right: 8px;
+      gap: 6px;
+    }
+    .eraser-bar { padding: 6px 8px; gap: 8px; }
+    .eraser-tip { width: 100%; }
+
+    .mobile-tabs { display: flex; }
+    .canvas-area {
+      grid-template-columns: 1fr;
+      padding: 6px;
+      gap: 0;
+    }
+    .pane { display: none; }
+    .pane.mobile-active { display: flex; }
+    .pane-title .hint { display: none; }
+    .drop-box { padding: 26px 18px; }
+  }
 </style>
 </head>
 <body>
 
 <header>
   <div class="brand">
-    <span>Scan &amp; Xuất PDF</span>
-    <span class="badge">100% Offline</span>
+    <span>Scan Tài Liệu</span>
   </div>
   <div class="header-actions">
     <input type="file" id="fileInput" accept="image/*" multiple hidden>
     <button class="btn-primary" id="btnAdd">+ Thêm ảnh</button>
+    <select id="exportFormat" title="Chọn định dạng xuất">
+      <option value="pdf">Xuất 1 file PDF</option>
+      <option value="jpg">Xuất nhiều ảnh (JPG)</option>
+      <option value="png">Xuất nhiều ảnh (PNG)</option>
+      <option value="zip-jpg">Xuất nhiều ảnh (.ZIP)</option>
+    </select>
     <select id="pdfSize" title="Khổ giấy PDF">
-      <option value="a4">Khổ A4 chuẩn</option>
-      <option value="fit">Theo kích thước ảnh</option>
+      <option value="a4">Khổ A4</option>
+      <option value="fit">Theo ảnh</option>
     </select>
-    <select id="pdfQuality" title="Chất lượng nén PDF">
-      <option value="0.90">Chất lượng Cao</option>
-      <option value="0.78" selected>Trung bình (Gọn)</option>
-      <option value="0.62">Nhẹ (Dung lượng nhỏ)</option>
-    </select>
-    <button class="btn-success" id="btnExport" disabled>Xuất file PDF (0 trang)</button>
+    <button class="btn-success" id="btnExport" disabled>Xuất PDF (0)</button>
   </div>
 </header>
 
 <div class="main">
   <aside class="sidebar">
     <div class="sidebar-header">
-      <span>Danh sách trang (<span id="pageCount">0</span>)</span>
+      <span>Trang (<span id="pageCount">0</span>) <span class="hint">• Giữ ⠿ kéo đổi vị trí</span></span>
       <button class="btn-sm btn-danger" id="btnClearAll" disabled title="Xóa tất cả">Xóa hết</button>
     </div>
     <div class="page-list" id="pageList"></div>
   </aside>
 
   <section class="workspace">
+    <!-- Hàng công cụ 1: Chế độ, Khử nhăn, Tẩy, Thao tác -->
     <div class="toolbar">
       <div class="tool-group">
-        <span>Chế độ:</span>
-        <select id="filterMode">
+        <select id="filterMode" title="Chế độ xử lý màu">
           <option value="scan">Scan trắng rõ nét</option>
           <option value="bw">Đen trắng (B&amp;W)</option>
           <option value="original">Giữ màu gốc</option>
         </select>
       </div>
       <div class="tool-group">
-        <label title="Xóa các mảng bóng xám do nếp nhăn, giấy gấp hoặc vết ố nền">
-          <input type="checkbox" id="chkCleanWrinkle" checked> Khử nếp nhăn &amp; ố nền
+        <label title="Tự động xóa bóng xám do nếp nhăn/gấp giấy">
+          <input type="checkbox" id="chkCleanWrinkle" checked> Khử nhăn
         </label>
-        <label title="Tăng để xóa sạch vết nhăn đậm hơn, giảm nếu chữ quá mờ bị nhạt">
-          Mức độ: <input type="range" id="cleanStrength" min="0" max="100" value="60">
-          <span id="cleanVal">60</span>
-        </label>
+        <input type="range" id="cleanStrength" min="0" max="100" value="60" title="Mức độ khử bóng nếp nhăn & vết ố nền">
+        <span class="val-chip" id="cleanVal">60</span>
       </div>
       <div class="tool-group">
-        <button class="btn-sm" id="btnAutoCorner" title="Tự tìm lại 4 góc tờ giấy">Tự nhận diện góc</button>
+        <button class="btn-sm" id="btnEraser" title="Bật/tắt tẩy thông minh xóa mảng ố trên khung xem trước">Tẩy thông minh</button>
+      </div>
+      <div class="tool-group">
+        <button class="btn-sm" id="btnAutoCorner" title="Tự tìm lại 4 góc tờ giấy">Tự nhận góc</button>
         <button class="btn-sm" id="btnFullCorner" title="Chọn toàn bộ ảnh">Toàn ảnh</button>
-        <button class="btn-sm" id="btnRotate" title="Xoay ảnh 90 độ theo chiều kim đồng hồ">Xoay 90°</button>
-        <button class="btn-sm" id="btnApplyAll" title="Áp dụng chế độ màu & khử nhăn hiện tại cho mọi trang">Áp dụng tất cả</button>
+        <button class="btn-sm" id="btnRotate" title="Xoay ảnh 90 độ">Xoay 90°</button>
+        <button class="btn-sm" id="btnApplyAll" title="Áp dụng toàn bộ thiết lập màu, khử nhăn & làm nét hiện tại cho mọi trang">Áp dụng tất cả</button>
       </div>
     </div>
 
+    <!-- Hàng công cụ 2: 5 tùy chọn làm nét, đậm mực, Bicubic, độ phân giải & chống mờ nén -->
+    <div class="quality-bar">
+      <div class="tool-group">
+        <label title="Làm nét viền chữ (Unsharp Mask có ngưỡng chống nhiễu nền)">
+          <input type="checkbox" id="chkSharpen" checked> Làm nét chữ
+        </label>
+        <input type="range" id="sharpenStrength" min="0" max="100" value="55" title="Mức độ làm nét chữ">
+        <span class="val-chip" id="sharpenVal">55</span>
+      </div>
+
+      <div class="tool-group">
+        <label title="Kéo điểm đen và đường cong Gamma giúp chữ mờ/photocopy đậm rõ nét">
+          <input type="checkbox" id="chkInkBoost" checked> Đậm mực
+        </label>
+        <input type="range" id="inkBoostStrength" min="0" max="100" value="45" title="Mức độ tăng đậm mực chữ">
+        <span class="val-chip" id="inkBoostVal">45</span>
+      </div>
+
+      <div class="tool-group">
+        <label title="Dùng nội suy Bicubic (4x4 điểm ảnh) giúp cạnh chữ sắc nét khi kéo phẳng">
+          <input type="checkbox" id="chkBicubic" checked> Nội suy Bicubic
+        </label>
+      </div>
+
+      <div class="tool-group">
+        <label title="Giữ ảnh gốc không nén khi nạp và xuất ở độ phân giải cao / chuẩn in 300 DPI">
+          <input type="checkbox" id="chkHighRes" checked> Phân giải cao
+        </label>
+        <select id="resTarget" class="btn-sm" title="Mức độ phân giải đầu ra">
+          <option value="300" selected>A4 300 DPI</option>
+          <option value="orig">Giữ ảnh gốc</option>
+          <option value="200">A4 200 DPI</option>
+          <option value="upscale">Phóng đại</option>
+        </select>
+        <span id="upscaleWrap" class="hidden" style="display:flex;align-items:center;gap:4px;">
+          <input type="range" id="upscaleFactor" min="1.2" max="2.5" step="0.1" value="1.5" title="Hệ số phóng đại độ phân giải">
+          <span class="val-chip" id="upscaleVal">1.5x</span>
+        </span>
+      </div>
+
+      <div class="tool-group" id="antiBlurGroup">
+        <label title="Xuất JPEG chất lượng cao để tránh quầng mờ li ti quanh nét chữ nhỏ">
+          <input type="checkbox" id="chkAntiBlur" checked> Chống mờ nén
+        </label>
+        <input type="range" id="jpegQualityRange" min="60" max="100" value="95" title="Chất lượng nén JPEG khi xuất">
+        <span class="val-chip" id="jpegQualityVal">95%</span>
+      </div>
+    </div>
+
+    <!-- Thanh công cụ Tẩy thông minh -->
+    <div class="eraser-bar" id="eraserBar">
+      <label title="Cỡ đầu cọ tẩy">
+        Cỡ cọ: <input type="range" id="brushSize" min="12" max="90" value="36">
+        <span class="val-chip" id="brushSizeVal">36</span>px
+      </label>
+      <label title="Chỉ xóa vết ố/nhăn/mảng xám, tự động bảo vệ chữ in đen và dấu/chữ ký màu">
+        <input type="checkbox" id="chkProtectText" checked> Bảo vệ chữ &amp; dấu
+      </label>
+      <button class="btn-sm" id="btnUndoErase" disabled title="Hoàn tác nét tẩy vừa vẽ (Ctrl+Z)">Hoàn tác</button>
+      <button class="btn-sm btn-danger" id="btnResetErase" disabled title="Xóa toàn bộ nét tẩy trên trang này">Xóa nét tẩy</button>
+      <span class="eraser-tip">Quét trực tiếp lên khung "Xem trước" để tẩy mảng ố</span>
+    </div>
+
+    <div class="mobile-tabs">
+      <button id="tabCrop" class="tab-active">1. Chỉnh 4 góc</button>
+      <button id="tabPreview">2. Xem trước &amp; Tẩy</button>
+    </div>
+
     <div class="canvas-area">
-      <div class="pane">
+      <div class="pane mobile-active" id="paneCrop">
         <div class="pane-title">
           <span>1. Kéo 4 góc sát rìa giấy</span>
-          <span class="hint">Giữ chuột vào chấm xanh để chỉnh (có kính lúp)</span>
+          <span class="hint">Giữ chấm tròn để chỉnh (có kính lúp)</span>
         </div>
         <div class="pane-body" id="cropWrap">
           <canvas id="cropCanvas"></canvas>
         </div>
       </div>
 
-      <div class="pane">
+      <div class="pane" id="panePreview">
         <div class="pane-title">
-          <span>2. Xem trước kết quả (Đã trải phẳng &amp; làm sạch nền)</span>
+          <span id="previewTitle">2. Xem trước kết quả</span>
           <span class="hint" id="previewInfo"></span>
         </div>
         <div class="pane-body">
@@ -310,12 +582,14 @@
     <div class="empty-state" id="emptyState">
       <div class="drop-box" id="dropBox">
         <h2>Chọn hoặc kéo thả ảnh tài liệu vào đây</h2>
-        <p>Hỗ trợ chọn nhiều ảnh cùng lúc hoặc nhấn <b>Ctrl+V</b> để dán ảnh.<br>
-        Mọi xử lý diễn ra trực tiếp trên máy tính, không gửi dữ liệu lên mạng.</p>
+        <p>Hỗ trợ chọn nhiều ảnh cùng lúc, chụp từ điện thoại hoặc nhấn <b>Ctrl+V</b> để dán ảnh.<br>
+        Mọi thao tác xử lý diễn ra trực tiếp trên thiết bị của bạn.</p>
       </div>
     </div>
   </section>
 </div>
+
+<div id="brushCursor"></div>
 
 <div class="overlay" id="overlay">
   <div class="modal">
@@ -329,19 +603,32 @@
 (() => {
   'use strict';
 
-  const MAX_LOAD_DIM = 2200;
-  const PREVIEW_MAX_DIM = 900;
-  const EXPORT_MAX_DIM = 2000;
+  const WORK_MAX_DIM = 1800;       // Độ phân giải bản làm việc (nhẹ RAM, mượt khi chỉnh)
+  const PREVIEW_MAX_DIM = 950;     // Độ phân giải xem trước
+  const MAX_ORIG_DECODE = 4600;    // Giới hạn an toàn khi giải mã ảnh gốc lúc xuất
+  const MAX_EXPORT_DIM = 4400;     // Giới hạn cạnh tối đa khi phóng đại
+  const COMPACT_EXPORT_DIM = 1600; // Cạnh tối đa khi tắt chế độ Phân giải cao
 
   const pages = [];
   let activeIdx = -1;
   let draggingCorner = -1;
-  let pointerPos = null;
+  let cropPointerId = null;
   let previewTimer = null;
+
+  // Smart Eraser state
+  let eraserActive = false;
+  let isErasing = false;
+  let erasePointerId = null;
+  let currentStroke = null;
+
+  // Reorder drag state
+  let reorderState = null;
 
   // DOM
   const fileInput = document.getElementById('fileInput');
   const btnAdd = document.getElementById('btnAdd');
+  const exportFormat = document.getElementById('exportFormat');
+  const pdfSize = document.getElementById('pdfSize');
   const btnExport = document.getElementById('btnExport');
   const btnClearAll = document.getElementById('btnClearAll');
   const pageList = document.getElementById('pageList');
@@ -354,17 +641,53 @@
   const cleanStrength = document.getElementById('cleanStrength');
   const cleanVal = document.getElementById('cleanVal');
 
+  // 5 Quality / Sharpness controls
+  const chkSharpen = document.getElementById('chkSharpen');
+  const sharpenStrength = document.getElementById('sharpenStrength');
+  const sharpenVal = document.getElementById('sharpenVal');
+
+  const chkInkBoost = document.getElementById('chkInkBoost');
+  const inkBoostStrength = document.getElementById('inkBoostStrength');
+  const inkBoostVal = document.getElementById('inkBoostVal');
+
+  const chkBicubic = document.getElementById('chkBicubic');
+
+  const chkHighRes = document.getElementById('chkHighRes');
+  const resTarget = document.getElementById('resTarget');
+  const upscaleWrap = document.getElementById('upscaleWrap');
+  const upscaleFactor = document.getElementById('upscaleFactor');
+  const upscaleVal = document.getElementById('upscaleVal');
+
+  const antiBlurGroup = document.getElementById('antiBlurGroup');
+  const chkAntiBlur = document.getElementById('chkAntiBlur');
+  const jpegQualityRange = document.getElementById('jpegQualityRange');
+  const jpegQualityVal = document.getElementById('jpegQualityVal');
+
+  // Eraser controls
+  const btnEraser = document.getElementById('btnEraser');
+  const eraserBar = document.getElementById('eraserBar');
+  const brushSize = document.getElementById('brushSize');
+  const brushSizeVal = document.getElementById('brushSizeVal');
+  const chkProtectText = document.getElementById('chkProtectText');
+  const btnUndoErase = document.getElementById('btnUndoErase');
+  const btnResetErase = document.getElementById('btnResetErase');
+  const brushCursor = document.getElementById('brushCursor');
+
   const btnAutoCorner = document.getElementById('btnAutoCorner');
   const btnFullCorner = document.getElementById('btnFullCorner');
   const btnRotate = document.getElementById('btnRotate');
   const btnApplyAll = document.getElementById('btnApplyAll');
-  const pdfSize = document.getElementById('pdfSize');
-  const pdfQuality = document.getElementById('pdfQuality');
+
+  const tabCrop = document.getElementById('tabCrop');
+  const tabPreview = document.getElementById('tabPreview');
+  const paneCrop = document.getElementById('paneCrop');
+  const panePreview = document.getElementById('panePreview');
 
   const cropCanvas = document.getElementById('cropCanvas');
   const cropCtx = cropCanvas.getContext('2d');
   const previewCanvas = document.getElementById('previewCanvas');
   const previewCtx = previewCanvas.getContext('2d');
+  const previewTitle = document.getElementById('previewTitle');
   const previewInfo = document.getElementById('previewInfo');
 
   const overlay = document.getElementById('overlay');
@@ -379,10 +702,31 @@
     overlay.classList.add('show');
   }
   function hideProgress() { overlay.classList.remove('show'); }
-  function yieldFrame() { return new Promise(r => setTimeout(r, 15)); }
+  function yieldFrame() { return new Promise(r => setTimeout(r, 16)); }
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+  function isMobile() { return window.innerWidth <= 900; }
+
+  // Mobile Tab Switching
+  function setMobileTab(tab) {
+    if (tab === 'crop') {
+      tabCrop.classList.add('tab-active');
+      tabPreview.classList.remove('tab-active');
+      paneCrop.classList.add('mobile-active');
+      panePreview.classList.remove('mobile-active');
+      requestAnimationFrame(() => drawCropEditor());
+    } else {
+      tabPreview.classList.add('tab-active');
+      tabCrop.classList.remove('tab-active');
+      panePreview.classList.add('mobile-active');
+      paneCrop.classList.remove('mobile-active');
+      requestAnimationFrame(() => updatePreview(false, false));
+    }
+  }
+  tabCrop.addEventListener('click', () => setMobileTab('crop'));
+  tabPreview.addEventListener('click', () => setMobileTab('preview'));
 
   // =========================================================
-  // 1. NẠP ẢNH & TẠO TRANG
+  // 1. NẠP ẢNH (GIỮ NGUYÊN FILE GỐC CHO XUẤT NÉT CAO)
   // =========================================================
   async function addFiles(fileList) {
     const valid = Array.from(fileList).filter(f => f.type && f.type.startsWith('image/'));
@@ -390,7 +734,7 @@
     showProgress('Đang nạp ảnh...', '', 0);
     for (let i = 0; i < valid.length; i++) {
       const f = valid[i];
-      showProgress(`Đang nạp ảnh (${i + 1}/${valid.length})`, f.name, (i / valid.length) * 100);
+      showProgress(`Đang nạp & nhận diện góc (${i + 1}/${valid.length})`, f.name, (i / valid.length) * 100);
       await yieldFrame();
       try {
         const page = await loadImageToPage(f);
@@ -410,34 +754,45 @@
       const img = new Image();
       img.onload = () => {
         URL.revokeObjectURL(url);
-        let w = img.naturalWidth;
-        let h = img.naturalHeight;
-        const scale = Math.min(1, MAX_LOAD_DIM / Math.max(w, h));
-        w = Math.round(w * scale);
-        h = Math.round(h * scale);
+        const natW = img.naturalWidth;
+        const natH = img.naturalHeight;
+        const scale = Math.min(1, WORK_MAX_DIM / Math.max(natW, natH));
+        const w = Math.round(natW * scale);
+        const h = Math.round(natH * scale);
 
-        const srcCanvas = document.createElement('canvas');
-        srcCanvas.width = w;
-        srcCanvas.height = h;
-        srcCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = w;
+        workCanvas.height = h;
+        workCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
 
         const thumbCanvas = document.createElement('canvas');
-        const tScale = Math.min(96 / w, 128 / h);
+        const tScale = Math.min(110 / w, 140 / h);
         thumbCanvas.width = Math.max(1, Math.round(w * tScale));
         thumbCanvas.height = Math.max(1, Math.round(h * tScale));
-        thumbCanvas.getContext('2d').drawImage(srcCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+        thumbCanvas.getContext('2d').drawImage(workCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
 
-        const corners = detectCorners(srcCanvas);
+        const corners = detectCornersAdvanced(workCanvas);
         resolve({
           id: Date.now() + Math.random(),
           name: file.name || `Ảnh ${pages.length + 1}`,
-          canvas: srcCanvas,
-          thumbUrl: thumbCanvas.toDataURL('image/jpeg', 0.7),
+          file: file,          // Lưu ảnh gốc nguyên bản cho bước xuất độ phân giải cao
+          origW: natW,
+          origH: natH,
+          rotation: 0,         // 0, 90, 180, 270
+          canvas: workCanvas,  // Bản làm việc nhẹ RAM
+          thumbUrl: thumbCanvas.toDataURL('image/jpeg', 0.72),
           corners: corners,
+          eraseStrokes: [],
+          _previewBaseCanvas: null,
           settings: {
             mode: filterMode.value,
             cleanWrinkle: chkCleanWrinkle.checked,
-            cleanStrength: parseInt(cleanStrength.value, 10)
+            cleanStrength: parseInt(cleanStrength.value, 10),
+            sharpen: chkSharpen.checked,
+            sharpenStrength: parseInt(sharpenStrength.value, 10),
+            inkBoost: chkInkBoost.checked,
+            inkBoostStrength: parseInt(inkBoostStrength.value, 10),
+            bicubic: chkBicubic.checked
           }
         });
       };
@@ -446,22 +801,58 @@
     });
   }
 
+  // Giải mã lại ảnh gốc độ phân giải đầy đủ kèm góc xoay khi xuất file
+  function decodeFullResCanvas(page) {
+    return new Promise((resolve, reject) => {
+      if (!page.file) { resolve({ canvas: page.canvas, temporary: false }); return; }
+      const url = URL.createObjectURL(page.file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        const sc = Math.min(1, MAX_ORIG_DECODE / Math.max(w, h));
+        w = Math.round(w * sc);
+        h = Math.round(h * sc);
+
+        const rot = ((page.rotation % 360) + 360) % 360;
+        const c = document.createElement('canvas');
+        const swap = (rot === 90 || rot === 270);
+        c.width = swap ? h : w;
+        c.height = swap ? w : h;
+        const ctx = c.getContext('2d');
+        ctx.save();
+        if (rot === 90) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
+        else if (rot === 180) { ctx.translate(w, h); ctx.rotate(Math.PI); }
+        else if (rot === 270) { ctx.translate(0, w); ctx.rotate(-Math.PI / 2); }
+        ctx.drawImage(img, 0, 0, w, h);
+        ctx.restore();
+        resolve({ canvas: c, temporary: true });
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve({ canvas: page.canvas, temporary: false });
+      };
+      img.src = url;
+    });
+  }
+
   // =========================================================
-  // 2. TỰ ĐỘNG NHẬN DIỆN 4 GÓC TỜ GIẤY
+  // 2. THUẬT TOÁN NHẬN DIỆN 4 GÓC TÀI LIỆU
   // =========================================================
-  function detectCorners(srcCanvas) {
+  function detectCornersAdvanced(srcCanvas) {
     const W = srcCanvas.width, H = srcCanvas.height;
-    const defaultQuad = () => [
-      { x: W * 0.04, y: H * 0.04 },
-      { x: W * 0.96, y: H * 0.04 },
-      { x: W * 0.96, y: H * 0.96 },
-      { x: W * 0.04, y: H * 0.96 }
+    const safeFullQuad = () => [
+      { x: W * 0.008, y: H * 0.008 },
+      { x: W * 0.992, y: H * 0.008 },
+      { x: W * 0.992, y: H * 0.992 },
+      { x: W * 0.008, y: H * 0.992 }
     ];
 
-    const maxSide = 260;
+    const maxSide = 320;
     const scale = Math.min(1, maxSide / Math.max(W, H));
-    const sw = Math.max(20, Math.round(W * scale));
-    const sh = Math.max(20, Math.round(H * scale));
+    const sw = Math.max(32, Math.round(W * scale));
+    const sh = Math.max(32, Math.round(H * scale));
 
     const tmp = document.createElement('canvas');
     tmp.width = sw; tmp.height = sh;
@@ -469,94 +860,490 @@
     tctx.drawImage(srcCanvas, 0, 0, sw, sh);
     const data = tctx.getImageData(0, 0, sw, sh).data;
 
-    const gray = new Float32Array(sw * sh);
-    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-      gray[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-    }
+    const getRGB = (x, y) => {
+      const ix = Math.max(0, Math.min(sw - 1, Math.round(x)));
+      const iy = Math.max(0, Math.min(sh - 1, Math.round(y)));
+      const p = (iy * sw + ix) * 4;
+      return [data[p], data[p + 1], data[p + 2]];
+    };
+    const getLum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+    const toColorObj = (r, g, b) => {
+      const s = r + g + b + 1;
+      return { r, g, b, lum: getLum(r, g, b), cr: r / s, cg: g / s, cb: b / s };
+    };
 
-    const blur = new Float32Array(sw * sh);
-    for (let y = 1; y < sh - 1; y++) {
-      for (let x = 1; x < sw - 1; x++) {
-        let sum = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) sum += gray[(y + dy) * sw + (x + dx)];
-        }
-        blur[y * sw + x] = sum / 9;
-      }
-    }
-
-    let centerSum = 0, centerCnt = 0, borderSum = 0, borderCnt = 0;
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        const v = blur[y * sw + x];
-        if (x > sw * 0.3 && x < sw * 0.7 && y > sh * 0.3 && y < sh * 0.7) {
-          centerSum += v; centerCnt++;
-        } else if (x < sw * 0.08 || x > sw * 0.92 || y < sh * 0.08 || y > sh * 0.92) {
-          borderSum += v; borderCnt++;
+    const getPatchPaperColor = (cx, cy) => {
+      const samples = [];
+      for (let dy = -2; dy <= 2; dy += 2) {
+        const ny = Math.max(0, Math.min(sh - 1, Math.round(cy + dy)));
+        for (let dx = -2; dx <= 2; dx += 2) {
+          const nx = Math.max(0, Math.min(sw - 1, Math.round(cx + dx)));
+          const p = (ny * sw + nx) * 4;
+          const r = data[p], g = data[p + 1], b = data[p + 2];
+          samples.push({ r, g, b, lum: getLum(r, g, b) });
         }
       }
-    }
-    const centerAvg = centerSum / Math.max(1, centerCnt);
-    const borderAvg = borderSum / Math.max(1, borderCnt);
+      samples.sort((a, b) => a.lum - b.lum);
+      const pick = samples[7];
+      return toColorObj(pick.r, pick.g, pick.b);
+    };
 
-    if (centerAvg - borderAvg < 16) return defaultQuad();
+    const paper = findDominantPaperColor(data, sw, sh, toColorObj);
+    const sideBg = estimateSideBackgrounds(data, sw, sh, paper, toColorObj);
 
-    const thresh = borderAvg + (centerAvg - borderAvg) * 0.45;
-    let seedX = Math.floor(sw / 2), seedY = Math.floor(sh / 2), bestVal = -1;
-    for (let y = Math.floor(sh * 0.35); y < Math.floor(sh * 0.65); y++) {
-      for (let x = Math.floor(sw * 0.35); x < Math.floor(sw * 0.65); x++) {
-        const v = blur[y * sw + x];
-        if (v > bestVal) { bestVal = v; seedX = x; seedY = y; }
+    const isPaperColor = (c, bg) => {
+      if (!bg || !bg.hasBg) return true;
+      const dPaper = Math.hypot(c.r - paper.r, c.g - paper.g, c.b - paper.b);
+      const dBg = Math.hypot(c.r - bg.r, c.g - bg.g, c.b - bg.b);
+      const dPaperChrom = Math.hypot(c.cr - paper.cr, c.cg - paper.cg, c.cb - paper.cb);
+      const dBgChrom = Math.hypot(c.cr - bg.cr, c.cg - bg.cg, c.cb - bg.cb);
+
+      if (dPaper < 34 && dPaper < dBg * 1.15) return true;
+      if (dPaper < dBg * 0.90 && dPaper < 95) return true;
+      if (c.lum > bg.lum + 16 && dBg > 20 && dPaperChrom < 0.048) {
+        if (dPaperChrom < dBgChrom * 0.88 || c.lum > bg.lum + 30) return true;
       }
-    }
-    if (bestVal < thresh) return defaultQuad();
+      return false;
+    };
 
-    const visited = new Uint8Array(sw * sh);
-    const qx = new Int32Array(sw * sh);
-    const qy = new Int32Array(sw * sh);
-    let head = 0, tail = 0;
-    visited[seedY * sw + seedX] = 1;
-    qx[tail] = seedX; qy[tail] = seedY; tail++;
+    const lines = [];
+    const defaultBorders = [
+      { a: 0, b: 1, c: 0 },
+      { a: -1, b: 0, c: -(sw - 1) },
+      { a: 0, b: -1, c: -(sh - 1) },
+      { a: 1, b: 0, c: 0 }
+    ];
 
-    let minSum = 1e9, maxSum = -1e9, minDiff = 1e9, maxDiff = -1e9;
-    let tl = null, tr = null, br = null, bl = null;
-
-    while (head < tail) {
-      const cx = qx[head], cy = qy[head]; head++;
-      const s = cx + cy, d = cx - cy;
-      if (s < minSum) { minSum = s; tl = { x: cx, y: cy }; }
-      if (d > maxDiff) { maxDiff = d; tr = { x: cx, y: cy }; }
-      if (s > maxSum) { maxSum = s; br = { x: cx, y: cy }; }
-      if (d < minDiff) { minDiff = d; bl = { x: cx, y: cy }; }
-
-      const nbs = [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]];
-      for (let k = 0; k < 4; k++) {
-        const nx = nbs[k][0], ny = nbs[k][1];
-        if (nx >= 1 && nx < sw - 1 && ny >= 1 && ny < sh - 1) {
-          const idx = ny * sw + nx;
-          if (!visited[idx] && blur[idx] >= thresh) {
-            visited[idx] = 1;
-            qx[tail] = nx; qy[tail] = ny; tail++;
-          }
-        }
+    for (let s = 0; s < 4; s++) {
+      if (!sideBg[s].hasBg) {
+        lines.push({ ...defaultBorders[s] });
+        continue;
       }
+      const rayPts = scanSideBoundaryRays(s, sw, sh, getRGB, getPatchPaperColor, sideBg[s], paper, isPaperColor, toColorObj);
+      const fitted = fitSideLineRANSAC(s, rayPts, sw, sh);
+      lines.push(fitted || { ...defaultBorders[s] });
     }
 
-    const ratio = tail / (sw * sh);
-    if (ratio < 0.15 || ratio > 0.98 || !tl || !tr || !br || !bl) return defaultQuad();
+    let quad = intersectFourLines(lines, sw, sh);
+    if (!quad) return safeFullQuad();
+
+    for (let iter = 0; iter < 2; iter++) {
+      const changed = verifyAndAdjustEdgesByMidpoints(
+        lines, quad, sideBg, sw, sh, getRGB, getPatchPaperColor, isPaperColor
+      );
+      const nextQuad = intersectFourLines(lines, sw, sh);
+      if (nextQuad && isValidQuad(nextQuad, sw, sh)) quad = nextQuad;
+      if (!changed) break;
+    }
+
+    quad = refineSharpCorners(quad, sideBg, sw, sh, getPatchPaperColor, isPaperColor);
+    quad = applySafeMicroInset(quad, sideBg, sw, sh, getRGB);
+    quad = orderQuadPoints(quad);
+    if (!isValidQuad(quad, sw, sh)) return safeFullQuad();
 
     const inv = 1 / scale;
     const clamp = (v, m) => Math.max(0, Math.min(m, v));
-    return [
-      { x: clamp(tl.x * inv, W), y: clamp(tl.y * inv, H) },
-      { x: clamp(tr.x * inv, W), y: clamp(tr.y * inv, H) },
-      { x: clamp(br.x * inv, W), y: clamp(br.y * inv, H) },
-      { x: clamp(bl.x * inv, W), y: clamp(bl.y * inv, H) }
-    ];
+    return quad.map(p => ({ x: clamp(p.x * inv, W), y: clamp(p.y * inv, H) }));
+  }
+
+  function findDominantPaperColor(data, sw, sh, toColorObj) {
+    const x0 = Math.floor(sw * 0.14), x1 = Math.ceil(sw * 0.86);
+    const y0 = Math.floor(sh * 0.14), y1 = Math.ceil(sh * 0.86);
+    const lumHist = new Int32Array(256);
+    let cnt = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const p = (y * sw + x) * 4;
+        const l = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+        lumHist[l]++; cnt++;
+      }
+    }
+    let acc = 0, lumFloor = 100;
+    for (let l = 0; l < 256; l++) {
+      acc += lumHist[l];
+      if (acc >= cnt * 0.40) { lumFloor = Math.max(85, l); break; }
+    }
+    const bins = new Float32Array(4096);
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const p = (y * sw + x) * 4;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (l < lumFloor) continue;
+        const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+        const weight = chroma < 42 ? 1.5 : 1.0;
+        const bi = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        bins[bi] += weight;
+      }
+    }
+    let bestBin = 0, bestVal = -1;
+    for (let i = 0; i < 4096; i++) {
+      if (bins[i] > bestVal) { bestVal = bins[i]; bestBin = i; }
+    }
+    const br = (bestBin >> 8) & 15, bg = (bestBin >> 4) & 15, bb = bestBin & 15;
+    let sr = 0, sg = 0, sb = 0, sc = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const p = (y * sw + x) * 4;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+        if (Math.abs((r >> 4) - br) <= 1 && Math.abs((g >> 4) - bg) <= 1 && Math.abs((b >> 4) - bb) <= 1) {
+          sr += r; sg += g; sb += b; sc++;
+        }
+      }
+    }
+    if (sc < 10) return toColorObj(220, 220, 220);
+    return toColorObj(sr / sc, sg / sc, sb / sc);
+  }
+
+  function estimateSideBackgrounds(data, sw, sh, paper, toColorObj) {
+    const stripW = Math.max(3, Math.round(sw * 0.025));
+    const stripH = Math.max(3, Math.round(sh * 0.025));
+    const results = [];
+    const median = (arr) => { arr.sort((a, b) => a - b); return arr[arr.length >> 1] || 0; };
+
+    for (let s = 0; s < 4; s++) {
+      const bgR = [], bgG = [], bgB = [];
+      let total = 0;
+      const addSample = (x, y) => {
+        const p = (y * sw + x) * 4;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+        total++;
+        if (Math.hypot(r - paper.r, g - paper.g, b - paper.b) > 24) {
+          bgR.push(r); bgG.push(g); bgB.push(b);
+        }
+      };
+      if (s === 0) {
+        for (let y = 0; y < stripH; y++)
+          for (let x = Math.floor(sw * 0.06); x < Math.ceil(sw * 0.94); x++) addSample(x, y);
+      } else if (s === 1) {
+        for (let x = sw - stripW; x < sw; x++)
+          for (let y = Math.floor(sh * 0.06); y < Math.ceil(sh * 0.94); y++) addSample(x, y);
+      } else if (s === 2) {
+        for (let y = sh - stripH; y < sh; y++)
+          for (let x = Math.floor(sw * 0.06); x < Math.ceil(sw * 0.94); x++) addSample(x, y);
+      } else {
+        for (let x = 0; x < stripW; x++)
+          for (let y = Math.floor(sh * 0.06); y < Math.ceil(sh * 0.94); y++) addSample(x, y);
+      }
+      if (bgR.length < total * 0.14) results.push({ ...paper, hasBg: false });
+      else results.push({ ...toColorObj(median(bgR), median(bgG), median(bgB)), hasBg: true });
+    }
+    return results;
+  }
+
+  function scanSideBoundaryRays(side, sw, sh, getRGB, getPatchPaperColor, bgGlobal, paper, isPaperColor, toColorObj) {
+    const NUM_RAYS = 56;
+    const pts = [];
+    const span = (side === 0 || side === 2) ? sw : sh;
+    const depth = (side === 0 || side === 2) ? sh : sw;
+    const maxScan = Math.floor(depth * 0.45);
+
+    const rayCoord = (u, t) => {
+      if (side === 0) return { x: u, y: t };
+      if (side === 1) return { x: sw - 1 - t, y: u };
+      if (side === 2) return { x: u, y: sh - 1 - t };
+      return { x: t, y: u };
+    };
+
+    for (let i = 0; i < NUM_RAYS; i++) {
+      const frac = 0.08 + (0.84 * i) / (NUM_RAYS - 1);
+      const u = Math.round(frac * (span - 1));
+
+      let lr = 0, lg = 0, lb = 0;
+      for (let k = 0; k < 4; k++) {
+        const p0 = rayCoord(u, k);
+        const rgb = getRGB(p0.x, p0.y);
+        lr += rgb[0]; lg += rgb[1]; lb += rgb[2];
+      }
+      const startCol = toColorObj(lr / 4, lg / 4, lb / 4);
+      if (Math.hypot(startCol.r - paper.r, startCol.g - paper.g, startCol.b - paper.b) < 26) {
+        pts.push(rayCoord(u, 0));
+        continue;
+      }
+
+      const localBg = { ...startCol, hasBg: true };
+      let foundT = -1;
+      for (let t = 2; t < maxScan - 10; t++) {
+        const pBehind = rayCoord(u, Math.max(0, t - 2));
+        const pAhead1 = rayCoord(u, t + 3);
+        const pAhead2 = rayCoord(u, t + 8);
+        const cAhead1 = getPatchPaperColor(pAhead1.x, pAhead1.y);
+        const cAhead2 = getPatchPaperColor(pAhead2.x, pAhead2.y);
+
+        if ((isPaperColor(cAhead1, localBg) || isPaperColor(cAhead1, bgGlobal)) &&
+            (isPaperColor(cAhead2, localBg) || isPaperColor(cAhead2, bgGlobal))) {
+          if (!isPaperColor(getPatchPaperColor(pBehind.x, pBehind.y), localBg)) {
+            let bestT = t, bestGrad = -1;
+            for (let k = Math.max(1, t - 3); k <= Math.min(maxScan - 2, t + 3); k++) {
+              const pm = rayCoord(u, k - 1), pp = rayCoord(u, k + 1);
+              const cm = getRGB(pm.x, pm.y), cp = getRGB(pp.x, pp.y);
+              const grad = Math.hypot(cp[0] - cm[0], cp[1] - cm[1], cp[2] - cm[2]);
+              if (grad > bestGrad) { bestGrad = grad; bestT = k; }
+            }
+            foundT = bestT;
+            break;
+          }
+        }
+      }
+      if (foundT !== -1) pts.push(rayCoord(u, foundT));
+    }
+    return pts;
+  }
+
+  function fitSideLineRANSAC(side, pts, sw, sh) {
+    if (!pts || pts.length < 6) return null;
+    const expNx = side === 1 ? -1 : side === 3 ? 1 : 0;
+    const expNy = side === 0 ? 1 : side === 2 ? -1 : 0;
+    const tol = Math.max(2.6, Math.max(sw, sh) * 0.012);
+    const n = pts.length, half = Math.floor(n / 2);
+    const stepA = Math.max(1, Math.floor(half / 14));
+    const stepB = Math.max(1, Math.floor((n - half) / 14));
+    let bestScore = -1, bestInliers = null;
+
+    for (let i = 0; i < half; i += stepA) {
+      for (let j = half; j < n; j += stepB) {
+        const p1 = pts[i], p2 = pts[j];
+        const dx = p2.x - p1.x, dy = p2.y - p1.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 12) continue;
+        let nx = -dy / len, ny = dx / len;
+        if (nx * expNx + ny * expNy < 0) { nx = -nx; ny = -ny; }
+        if (nx * expNx + ny * expNy < 0.80) continue;
+        const c = nx * p1.x + ny * p1.y;
+        let score = 0;
+        const inliers = [];
+        for (let k = 0; k < n; k++) {
+          const d = Math.abs(nx * pts[k].x + ny * pts[k].y - c);
+          if (d <= tol) { score += 1 + (1 - d / tol) * 0.5; inliers.push(pts[k]); }
+        }
+        if (score > bestScore) { bestScore = score; bestInliers = inliers; }
+      }
+    }
+    if (!bestInliers || bestInliers.length < 5) return null;
+    return fitLinePCA(bestInliers, expNx, expNy);
+  }
+
+  function fitLinePCA(pts, expNx, expNy) {
+    let mx = 0, my = 0;
+    for (let i = 0; i < pts.length; i++) { mx += pts[i].x; my += pts[i].y; }
+    mx /= pts.length; my /= pts.length;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const dx = pts[i].x - mx, dy = pts[i].y - my;
+      sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+    }
+    const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    let nx = -Math.sin(theta), ny = Math.cos(theta);
+    if (nx * expNx + ny * expNy < 0) { nx = -nx; ny = -ny; }
+    return { a: nx, b: ny, c: nx * mx + ny * my };
+  }
+
+  function intersectLines(l1, l2) {
+    const det = l1.a * l2.b - l2.a * l1.b;
+    if (Math.abs(det) < 1e-4) return null;
+    return { x: (l1.c * l2.b - l2.c * l1.b) / det, y: (l1.a * l2.c - l2.a * l1.c) / det };
+  }
+
+  function intersectFourLines(lines, sw, sh) {
+    const tl = intersectLines(lines[0], lines[3]);
+    const tr = intersectLines(lines[0], lines[1]);
+    const br = intersectLines(lines[2], lines[1]);
+    const bl = intersectLines(lines[2], lines[3]);
+    if (!tl || !tr || !br || !bl) return null;
+    const margin = Math.max(sw, sh) * 0.15;
+    const pts = [tl, tr, br, bl];
+    for (let i = 0; i < 4; i++) {
+      if (pts[i].x < -margin || pts[i].x > sw + margin || pts[i].y < -margin || pts[i].y > sh + margin) return null;
+    }
+    return pts.map(p => ({ x: Math.max(0, Math.min(sw - 1, p.x)), y: Math.max(0, Math.min(sh - 1, p.y)) }));
+  }
+
+  function verifyAndAdjustEdgesByMidpoints(lines, quad, sideBg, sw, sh, getRGB, getPatchPaperColor, isPaperColor) {
+    let anyChanged = false;
+    const maxInShift = Math.min(sw, sh) * 0.24;
+    const maxOutShift = Math.min(sw, sh) * 0.32;
+    const sampleFracs = [0.25, 0.375, 0.50, 0.625, 0.75];
+    const insideBounds = (x, y) => x >= 1 && x <= sw - 2 && y >= 1 && y <= sh - 2;
+
+    for (let s = 0; s < 4; s++) {
+      const bg = sideBg[s];
+      if (!bg.hasBg) continue;
+      const A = quad[s], B = quad[(s + 1) % 4];
+      const nx = lines[s].a, ny = lines[s].b;
+
+      let needInCount = 0, needOutCount = 0;
+      const adjustedPts = [], inShifts = [], outShifts = [];
+
+      for (let k = 0; k < sampleFracs.length; k++) {
+        const u = sampleFracs[k];
+        const px = A.x + (B.x - A.x) * u, py = A.y + (B.y - A.y) * u;
+        const weight = (u === 0.50) ? 2 : 1;
+        const inX = px + nx * 4, inY = py + ny * 4;
+        const outX = px - nx * 5, outY = py - ny * 5;
+        const inIsPaper = insideBounds(inX, inY) ? isPaperColor(getPatchPaperColor(inX, inY), bg) : false;
+        const outIsPaper = insideBounds(outX, outY) ? isPaperColor(getPatchPaperColor(outX, outY), bg) : false;
+
+        if (!inIsPaper) {
+          needInCount += weight;
+          let found = -1;
+          for (let d = 2; d <= maxInShift; d += 1) {
+            const tx1 = px + nx * (d + 2), ty1 = py + ny * (d + 2);
+            const tx2 = px + nx * (d + 6), ty2 = py + ny * (d + 6);
+            if (!insideBounds(tx2, ty2)) break;
+            if (isPaperColor(getPatchPaperColor(tx1, ty1), bg) && isPaperColor(getPatchPaperColor(tx2, ty2), bg)) {
+              found = d; break;
+            }
+          }
+          if (found !== -1) {
+            inShifts.push(found);
+            adjustedPts.push({ x: px + nx * found, y: py + ny * found });
+          }
+        } else if (outIsPaper) {
+          needOutCount += weight;
+          let found = -1;
+          for (let d = 2; d <= maxOutShift; d += 1) {
+            const tx = px - nx * d, ty = py - ny * d;
+            if (!insideBounds(tx, ty)) { found = Math.max(0, d - 1); break; }
+            if (!isPaperColor(getPatchPaperColor(tx, ty), bg)) {
+              const tx2 = px - nx * (d + 3), ty2 = py - ny * (d + 3);
+              if (!insideBounds(tx2, ty2) || !isPaperColor(getPatchPaperColor(tx2, ty2), bg)) {
+                found = Math.max(0, d - 1); break;
+              }
+            }
+          }
+          if (found !== -1) {
+            outShifts.push(found);
+            adjustedPts.push({ x: px - nx * found, y: py - ny * found });
+          }
+        } else {
+          adjustedPts.push({ x: px, y: py });
+        }
+      }
+
+      if (needInCount >= 3 && inShifts.length >= 2) {
+        if (adjustedPts.length >= 4) {
+          const refit = fitLinePCA(adjustedPts, nx, ny);
+          if (refit.a * nx + refit.b * ny > 0.92) { lines[s] = refit; anyChanged = true; continue; }
+        }
+        inShifts.sort((a, b) => a - b);
+        const shift = inShifts[inShifts.length >> 1];
+        if (shift >= 1.5) { lines[s].c += shift; anyChanged = true; }
+      } else if (needOutCount >= 3 && outShifts.length >= 2) {
+        if (adjustedPts.length >= 4) {
+          const refit = fitLinePCA(adjustedPts, nx, ny);
+          if (refit.a * nx + refit.b * ny > 0.92) { lines[s] = refit; anyChanged = true; continue; }
+        }
+        outShifts.sort((a, b) => a - b);
+        const shift = outShifts[outShifts.length >> 1];
+        if (shift >= 1.5) { lines[s].c -= shift; anyChanged = true; }
+      }
+    }
+    return anyChanged;
+  }
+
+  function refineSharpCorners(quad, sideBg, sw, sh, getPatchPaperColor, isPaperColor) {
+    const cx = (quad[0].x + quad[1].x + quad[2].x + quad[3].x) / 4;
+    const cy = (quad[0].y + quad[1].y + quad[2].y + quad[3].y) / 4;
+    const out = quad.map(p => ({ ...p }));
+    const cornerSides = [[0, 3], [0, 1], [2, 1], [2, 3]];
+
+    for (let i = 0; i < 4; i++) {
+      const s1 = cornerSides[i][0], s2 = cornerSides[i][1];
+      if (!sideBg[s1].hasBg && !sideBg[s2].hasBg) continue;
+      const bg = sideBg[s1].hasBg ? sideBg[s1] : sideBg[s2];
+      const p = quad[i], pPrev = quad[(i + 3) % 4], pNext = quad[(i + 1) % 4];
+      const len1 = Math.hypot(pPrev.x - p.x, pPrev.y - p.y) || 1;
+      const len2 = Math.hypot(pNext.x - p.x, pNext.y - p.y) || 1;
+      const u1x = (pPrev.x - p.x) / len1, u1y = (pPrev.y - p.y) / len1;
+      const u2x = (pNext.x - p.x) / len2, u2y = (pNext.y - p.y) / len2;
+      const vx = cx - p.x, vy = cy - p.y;
+      const vLen = Math.hypot(vx, vy) || 1;
+      const inX = vx / vLen, inY = vy / vLen;
+
+      let bestX = p.x, bestY = p.y, bestScore = -1e9;
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const tx = p.x + dx, ty = p.y + dy;
+          if (tx < 1 || tx > sw - 2 || ty < 1 || ty > sh - 2) continue;
+          const qIn = getPatchPaperColor(tx + inX * 5, ty + inY * 5);
+          const qOut1 = getPatchPaperColor(tx - u1x * 4 - u2x * 4, ty - u1y * 4 - u2y * 4);
+          const qOut2 = getPatchPaperColor(tx + u1x * 4 - u2x * 4, ty + u1y * 4 - u2y * 4);
+          const qOut3 = getPatchPaperColor(tx - u1x * 4 + u2x * 4, ty - u1y * 4 + u2y * 4);
+          let score = 0;
+          if (isPaperColor(qIn, bg)) score += 3;
+          if (!isPaperColor(qOut1, bg)) score += 1.5;
+          if (sideBg[s1].hasBg && !isPaperColor(qOut2, sideBg[s1])) score += 1.2;
+          if (sideBg[s2].hasBg && !isPaperColor(qOut3, sideBg[s2])) score += 1.2;
+          score -= Math.hypot(dx, dy) * 0.12;
+          if (score > bestScore) { bestScore = score; bestX = tx; bestY = ty; }
+        }
+      }
+      out[i] = { x: bestX, y: bestY };
+    }
+    return out;
+  }
+
+  function applySafeMicroInset(quad, sideBg, sw, sh, getRGB) {
+    const cx = (quad[0].x + quad[1].x + quad[2].x + quad[3].x) / 4;
+    const cy = (quad[0].y + quad[1].y + quad[2].y + quad[3].y) / 4;
+    const insetPx = Math.max(1.0, Math.min(sw, sh) * 0.0045);
+    const cornerSides = [[0, 3], [0, 1], [2, 1], [2, 3]];
+
+    return quad.map((p, i) => {
+      if (!sideBg[cornerSides[i][0]].hasBg && !sideBg[cornerSides[i][1]].hasBg) return p;
+      const vx = cx - p.x, vy = cy - p.y;
+      const len = Math.hypot(vx, vy) || 1;
+      const ux = vx / len, uy = vy / len;
+      const rgb = getRGB(p.x + ux * (insetPx + 2), p.y + uy * (insetPx + 2));
+      const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+      const actualInset = lum < 95 ? insetPx * 0.3 : insetPx;
+      return {
+        x: Math.max(0, Math.min(sw - 1, p.x + ux * actualInset)),
+        y: Math.max(0, Math.min(sh - 1, p.y + uy * actualInset))
+      };
+    });
+  }
+
+  function orderQuadPoints(pts) {
+    const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4;
+    const cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4;
+    const ordered = pts.slice().sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    let tlIdx = 0, minSum = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const s = ordered[i].x + ordered[i].y;
+      if (s < minSum) { minSum = s; tlIdx = i; }
+    }
+    return [ordered[tlIdx], ordered[(tlIdx + 1) % 4], ordered[(tlIdx + 2) % 4], ordered[(tlIdx + 3) % 4]];
+  }
+
+  function polygonArea(pts) {
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+    }
+    return Math.abs(area) * 0.5;
+  }
+
+  function isValidQuad(pts, sw, sh) {
+    const ordered = orderQuadPoints(pts);
+    const areaRatio = polygonArea(ordered) / (sw * sh);
+    if (areaRatio < 0.10 || areaRatio > 1.01) return false;
+    for (let i = 0; i < 4; i++) {
+      const prev = ordered[(i + 3) % 4], cur = ordered[i], next = ordered[(i + 1) % 4];
+      const v1x = prev.x - cur.x, v1y = prev.y - cur.y;
+      const v2x = next.x - cur.x, v2y = next.y - cur.y;
+      const denom = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+      if (denom < 1) return false;
+      const cosA = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / denom));
+      const deg = Math.acos(cosA) * (180 / Math.PI);
+      if (deg < 40 || deg > 140) return false;
+    }
+    return true;
   }
 
   // =========================================================
-  // 3. KÉO PHẲNG (HOMOGRAPHY) & KHỬ NẾP NHĂN / Ố NỀN
+  // 3. KÉO PHẲNG (BILINEAR / BICUBIC), KHỬ NHĂN, ĐẬM MỰC & LÀM NÉT
   // =========================================================
   function solveHomography(srcPts, dstW, dstH) {
     const dstPts = [
@@ -590,17 +1377,46 @@
 
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
-  function renderProcessedPage(page, maxDim) {
-    const pts = page.corners;
+  function computeTargetExportSize(rawW, rawH) {
+    const maxRaw = Math.max(rawW, rawH, 1);
+    if (!chkHighRes.checked) {
+      const sc = Math.min(1, COMPACT_EXPORT_DIM / maxRaw);
+      return { w: Math.max(16, Math.round(rawW * sc)), h: Math.max(16, Math.round(rawH * sc)) };
+    }
+    const mode = resTarget.value;
+    let sc = 1;
+    if (mode === 'orig') {
+      sc = Math.min(1, MAX_EXPORT_DIM / maxRaw);
+    } else if (mode === '200') {
+      sc = 2339 / maxRaw;
+    } else if (mode === '300') {
+      sc = 3508 / maxRaw;
+    } else if (mode === 'upscale') {
+      const factor = parseFloat(upscaleFactor.value) || 1.5;
+      sc = Math.min(factor, MAX_EXPORT_DIM / maxRaw);
+    }
+    return {
+      w: Math.max(16, Math.min(MAX_EXPORT_DIM, Math.round(rawW * sc))),
+      h: Math.max(16, Math.min(MAX_EXPORT_DIM, Math.round(rawH * sc)))
+    };
+  }
+
+  function estimateExportDimensions(page) {
+    const swap = (page.rotation === 90 || page.rotation === 270);
+    const fullW = Math.min(MAX_ORIG_DECODE, swap ? page.origH : page.origW);
+    const fullH = Math.min(MAX_ORIG_DECODE, swap ? page.origW : page.origH);
+    const sx = fullW / Math.max(1, page.canvas.width);
+    const sy = fullH / Math.max(1, page.canvas.height);
+    const pts = page.corners.map(p => ({ x: p.x * sx, y: p.y * sy }));
     const rawW = Math.max(dist(pts[0], pts[1]), dist(pts[3], pts[2]));
     const rawH = Math.max(dist(pts[0], pts[3]), dist(pts[1], pts[2]));
-    const scale = Math.min(1, maxDim / Math.max(rawW, rawH, 1));
-    const dstW = Math.max(16, Math.round(rawW * scale));
-    const dstH = Math.max(16, Math.round(rawH * scale));
+    return computeTargetExportSize(rawW, rawH);
+  }
 
-    const srcW = page.canvas.width;
-    const srcH = page.canvas.height;
-    const srcData = page.canvas.getContext('2d').getImageData(0, 0, srcW, srcH).data;
+  function renderProcessedFromSource(srcCanvas, pts, dstW, dstH, settings, forceFastBilinear, isHighRes) {
+    const srcW = srcCanvas.width;
+    const srcH = srcCanvas.height;
+    const srcData = srcCanvas.getContext('2d').getImageData(0, 0, srcW, srcH).data;
 
     const outCanvas = document.createElement('canvas');
     outCanvas.width = dstW;
@@ -610,6 +1426,10 @@
     const dst = outImg.data;
 
     const h = solveHomography(pts, dstW, dstH);
+    const useBicubic = settings.bicubic && !forceFastBilinear;
+    const rowStride = srcW * 4;
+    const wx = new Float32Array(4);
+    const wy = new Float32Array(4);
 
     for (let v = 0; v < dstH; v++) {
       const h1v_h2 = h[1] * v + h[2];
@@ -624,19 +1444,51 @@
         if (sx >= 0 && sx < srcW - 1 && sy >= 0 && sy < srcH - 1) {
           const x0 = sx | 0, y0 = sy | 0;
           const fx = sx - x0, fy = sy - y0;
-          const i00 = (y0 * srcW + x0) * 4;
-          const i10 = i00 + 4;
-          const i01 = i00 + srcW * 4;
-          const i11 = i01 + 4;
-          const w00 = (1 - fx) * (1 - fy);
-          const w10 = fx * (1 - fy);
-          const w01 = (1 - fx) * fy;
-          const w11 = fx * fy;
 
-          dst[di]     = srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11;
-          dst[di + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
-          dst[di + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
-          dst[di + 3] = 255;
+          if (useBicubic && x0 >= 1 && x0 < srcW - 2 && y0 >= 1 && y0 < srcH - 2) {
+            // Nội suy Bicubic (Catmull-Rom 4x4) sắc nét cạnh chữ
+            const fx2 = fx * fx, fx3 = fx2 * fx;
+            wx[0] = -0.5 * fx3 + fx2 - 0.5 * fx;
+            wx[1] =  1.5 * fx3 - 2.5 * fx2 + 1.0;
+            wx[2] = -1.5 * fx3 + 2.0 * fx2 + 0.5 * fx;
+            wx[3] =  0.5 * fx3 - 0.5 * fx2;
+
+            const fy2 = fy * fy, fy3 = fy2 * fy;
+            wy[0] = -0.5 * fy3 + fy2 - 0.5 * fy;
+            wy[1] =  1.5 * fy3 - 2.5 * fy2 + 1.0;
+            wy[2] = -1.5 * fy3 + 2.0 * fy2 + 0.5 * fy;
+            wy[3] =  0.5 * fy3 - 0.5 * fy2;
+
+            let rr = 0, gg = 0, bb = 0;
+            let base = ((y0 - 1) * srcW + (x0 - 1)) * 4;
+            for (let m = 0; m < 4; m++) {
+              const wym = wy[m];
+              const p0 = base, p1 = base + 4, p2 = base + 8, p3 = base + 12;
+              rr += (srcData[p0] * wx[0] + srcData[p1] * wx[1] + srcData[p2] * wx[2] + srcData[p3] * wx[3]) * wym;
+              gg += (srcData[p0 + 1] * wx[0] + srcData[p1 + 1] * wx[1] + srcData[p2 + 1] * wx[2] + srcData[p3 + 1] * wx[3]) * wym;
+              bb += (srcData[p0 + 2] * wx[0] + srcData[p1 + 2] * wx[1] + srcData[p2 + 2] * wx[2] + srcData[p3 + 2] * wx[3]) * wym;
+              base += rowStride;
+            }
+            dst[di]     = rr < 0 ? 0 : rr > 255 ? 255 : rr;
+            dst[di + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg;
+            dst[di + 2] = bb < 0 ? 0 : bb > 255 ? 255 : bb;
+            dst[di + 3] = 255;
+          } else {
+            // Nội suy Bilinear (nhanh khi kéo góc hoặc vùng viền)
+            const i00 = (y0 * srcW + x0) * 4;
+            const i10 = i00 + 4;
+            const i01 = i00 + rowStride;
+            const i11 = i01 + 4;
+            const w00 = (1 - fx) * (1 - fy);
+            const w10 = fx * (1 - fy);
+            const w01 = (1 - fx) * fy;
+            const w11 = fx * fy;
+
+            dst[di]     = srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11;
+            dst[di + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+            dst[di + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+            dst[di + 3] = 255;
+          }
         } else {
           dst[di] = dst[di + 1] = dst[di + 2] = 255;
           dst[di + 3] = 255;
@@ -645,15 +1497,70 @@
     }
     outCtx.putImageData(outImg, 0, 0);
 
-    const { mode, cleanWrinkle, cleanStrength } = page.settings;
+    const { mode, cleanWrinkle, cleanStrength, inkBoost, inkBoostStrength, sharpen, sharpenStrength } = settings;
+    let dirty = false;
+
+    // 1. Cân bằng ánh sáng & khử nếp nhăn / ố nền
     if (mode !== 'original' || (cleanWrinkle && cleanStrength > 0)) {
-      // Ước lượng nền cục bộ mịn hơn để bám sát nếp nhăn/gấp giấy
       const div = cleanWrinkle ? 16 : 26;
       const bgData = estimateBackground(outCanvas, dstW, dstH, div);
       applyDocumentFilters(outImg.data, bgData, dstW, dstH, mode, cleanWrinkle, cleanStrength);
-      outCtx.putImageData(outImg, 0, 0);
+      dirty = true;
     }
 
+    // 2. Đậm mực & kéo điểm đen (Black-point & Gamma)
+    if (inkBoost && inkBoostStrength > 0) {
+      applyInkBoost(outImg.data, dstW * dstH, inkBoostStrength, mode);
+      dirty = true;
+    }
+
+    // 3. Làm nét chữ thông minh (Unsharp Mask có ngưỡng chống nhiễu)
+    if (sharpen && sharpenStrength > 0) {
+      applyUnsharpMask(outImg.data, dstW, dstH, sharpenStrength, isHighRes);
+      dirty = true;
+    }
+
+    if (dirty) outCtx.putImageData(outImg, 0, 0);
+    return outCanvas;
+  }
+
+  function renderPreviewBasePage(page, forceFastBilinear) {
+    const pts = page.corners;
+    const rawW = Math.max(dist(pts[0], pts[1]), dist(pts[3], pts[2]));
+    const rawH = Math.max(dist(pts[0], pts[3]), dist(pts[1], pts[2]));
+    const scale = Math.min(1, PREVIEW_MAX_DIM / Math.max(rawW, rawH, 1));
+    const dstW = Math.max(16, Math.round(rawW * scale));
+    const dstH = Math.max(16, Math.round(rawH * scale));
+    return renderProcessedFromSource(page.canvas, pts, dstW, dstH, page.settings, forceFastBilinear, false);
+  }
+
+  async function renderExportPage(page) {
+    let srcCanvas = page.canvas;
+    let temporary = false;
+
+    if (chkHighRes.checked && page.file) {
+      const decoded = await decodeFullResCanvas(page);
+      srcCanvas = decoded.canvas;
+      temporary = decoded.temporary;
+    }
+
+    const sx = srcCanvas.width / Math.max(1, page.canvas.width);
+    const sy = srcCanvas.height / Math.max(1, page.canvas.height);
+    const scaledPts = page.corners.map(p => ({ x: p.x * sx, y: p.y * sy }));
+    const rawW = Math.max(dist(scaledPts[0], scaledPts[1]), dist(scaledPts[3], scaledPts[2]));
+    const rawH = Math.max(dist(scaledPts[0], scaledPts[3]), dist(scaledPts[1], scaledPts[2]));
+    const target = computeTargetExportSize(rawW, rawH);
+
+    const outCanvas = renderProcessedFromSource(
+      srcCanvas, scaledPts, target.w, target.h,
+      page.settings, false, Math.max(target.w, target.h) >= 1800
+    );
+
+    if (temporary) { srcCanvas.width = 0; srcCanvas.height = 0; }
+
+    if (page.eraseStrokes && page.eraseStrokes.length > 0) {
+      applyAllEraserStrokes(outCanvas, page.eraseStrokes, page.settings.mode);
+    }
     return outCanvas;
   }
 
@@ -668,7 +1575,6 @@
     const sd = sImg.data;
     const dilated = new Uint8ClampedArray(sd.length);
 
-    // Lọc cực đại 3x3 để lấy đúng độ sáng nền giấy, loại bỏ nét chữ
     for (let y = 0; y < bh; y++) {
       for (let x = 0; x < bw; x++) {
         let mr = 0, mg = 0, mb = 0;
@@ -694,7 +1600,10 @@
     const fctx = fullBg.getContext('2d');
     fctx.imageSmoothingEnabled = true;
     fctx.drawImage(small, 0, 0, w, h);
-    return fctx.getImageData(0, 0, w, h).data;
+    const bgData = fctx.getImageData(0, 0, w, h).data;
+    small.width = 0; small.height = 0;
+    fullBg.width = 0; fullBg.height = 0;
+    return bgData;
   }
 
   function applyDocumentFilters(data, bg, w, h, mode, cleanWrinkle, strength) {
@@ -704,7 +1613,6 @@
     const normG = new Float32Array(total);
     const normB = new Float32Array(total);
 
-    // Bước 1: Chuẩn hóa ánh sáng theo nền cục bộ (khử bóng đổ lớn & nếp gấp)
     for (let i = 0; i < total; i++) {
       const p = i * 4;
       const r = Math.min(255, (data[p] / Math.max(bg[p], 25)) * 255);
@@ -714,7 +1622,6 @@
       lumArr[i] = 0.299 * r + 0.587 * g + 0.114 * b;
     }
 
-    // Bước 2: Nếu bật Khử nếp nhăn -> tính Integral Image để lấy độ sáng trung bình cục bộ
     let integral = null;
     const radius = Math.max(10, Math.round(Math.min(w, h) * 0.018));
     if (cleanWrinkle && strength > 0) {
@@ -732,12 +1639,10 @@
       }
     }
 
-    // Tham số khử nếp nhăn theo thanh trượt (0..100)
-    const s = strength / 100; // 0..1
-    const whiteFloor = 232 - s * 62;      // Độ sáng tối thiểu để coi là bóng nhăn (232 -> 170)
-    const localDiffLimit = 8 + s * 22;    // Độ chênh lệch tối đa so với vùng quanh nó (8 -> 30)
-    const chromaKeep = 38;                // Giữ lại vùng có màu đậm (con dấu đỏ, chữ ký xanh)
-
+    const s = strength / 100;
+    const whiteFloor = 232 - s * 62;
+    const localDiffLimit = 8 + s * 22;
+    const chromaKeep = 38;
     const stride = w + 1;
 
     for (let y = 0; y < h; y++) {
@@ -752,21 +1657,17 @@
         let r = normR[i], g = normG[i], b = normB[i];
         const lum = lumArr[i];
 
-        // Khử bóng nếp nhăn / vết ố loang xám cục bộ
-        let cleanFactor = 0; // 0 = giữ nguyên, 1 = đẩy hẳn về trắng
+        let cleanFactor = 0;
         if (integral) {
           const x1 = Math.max(0, x - radius);
           const x2 = Math.min(w - 1, x + radius);
           const area = (x2 - x1 + 1) * (y2 - y1 + 1);
           const sum = integral[row2 + x2 + 1] - integral[row1 + x2 + 1] - integral[row2 + x1] + integral[row1 + x1];
           const localMean = sum / area;
-          const diff = localMean - lum; // Chữ in sắc nét sẽ có diff lớn; nếp nhăn mờ có diff nhỏ
-
+          const diff = localMean - lum;
           const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-          const isNeutral = chroma < chromaKeep; // Nếp nhăn/vết ố có màu xám/nâu nhạt
 
-          if (isNeutral && lum > whiteFloor && diff < localDiffLimit) {
-            // Chuyển mượt về trắng để không bị răng cưa quanh chữ
+          if (chroma < chromaKeep && lum > whiteFloor && diff < localDiffLimit) {
             const fLum = Math.min(1, (lum - whiteFloor) / 28);
             const fDiff = Math.min(1, (localDiffLimit - diff) / 14);
             cleanFactor = fLum * fDiff;
@@ -776,7 +1677,7 @@
         if (mode === 'scan') {
           const enhance = (v) => {
             if (v > 226) return 255;
-            const c = (v - 128) * 1.28 + 136;
+            const c = (v - 128) * 1.26 + 136;
             return c < 0 ? 0 : c > 255 ? 255 : c;
           };
           r = enhance(r); g = enhance(g); b = enhance(b);
@@ -790,28 +1691,229 @@
           let v = lum > 195 ? 255 : (lum < 95 ? 0 : (lum - 95) * 2.55);
           if (cleanFactor > 0) v = v + (255 - v) * cleanFactor;
           data[p] = data[p + 1] = data[p + 2] = v;
-        } else {
-          // Chế độ giữ màu gốc nhưng vẫn làm phẳng ánh sáng & xóa bóng nhăn nếu bật
-          if (cleanFactor > 0) {
-            data[p]     = data[p]     + (255 - data[p])     * cleanFactor * 0.85;
-            data[p + 1] = data[p + 1] + (255 - data[p + 1]) * cleanFactor * 0.85;
-            data[p + 2] = data[p + 2] + (255 - data[p + 2]) * cleanFactor * 0.85;
-          }
+        } else if (cleanFactor > 0) {
+          data[p]     = data[p]     + (255 - data[p])     * cleanFactor * 0.85;
+          data[p + 1] = data[p + 1] + (255 - data[p + 1]) * cleanFactor * 0.85;
+          data[p + 2] = data[p + 2] + (255 - data[p + 2]) * cleanFactor * 0.85;
         }
       }
     }
   }
 
+  // Kéo điểm đen & đường cong Gamma đậm mực (giữ màu con dấu & nền trắng)
+  function applyInkBoost(data, total, strength, mode) {
+    const k = strength / 100;
+    if (k <= 0) return;
+    const blackPt = k * 0.22;
+    const whitePt = 0.94;
+    const gamma = 1.0 + k * 1.15;
+    const span = whitePt - blackPt;
+
+    for (let i = 0, p = 0; i < total; i++, p += 4) {
+      const r = data[p], g = data[p + 1], b = data[p + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const t = lum / 255;
+      if (t >= whitePt) continue;
+
+      let tTarget;
+      if (t <= blackPt) {
+        tTarget = 0;
+      } else {
+        const u = (t - blackPt) / span;
+        tTarget = Math.pow(u, gamma) * whitePt;
+      }
+
+      if (mode === 'bw') {
+        const v = tTarget * 255;
+        data[p] = data[p + 1] = data[p + 2] = v < 0 ? 0 : v > 255 ? 255 : v;
+        continue;
+      }
+
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      const weight = chroma > 45 ? Math.max(0.35, 1 - (chroma - 45) / 140) : 1.0;
+      const finalLum = lum + (tTarget * 255 - lum) * weight;
+      const ratio = lum > 1 ? finalLum / lum : 0;
+
+      const nr = r * ratio, ng = g * ratio, nb = b * ratio;
+      data[p]     = nr < 0 ? 0 : nr > 255 ? 255 : nr;
+      data[p + 1] = ng < 0 ? 0 : ng > 255 ? 255 : ng;
+      data[p + 2] = nb < 0 ? 0 : nb > 255 ? 255 : nb;
+    }
+  }
+
+  // Làm nét chữ thông minh theo kênh độ sáng (Unsharp Mask + ngưỡng chống nhiễu)
+  function applyUnsharpMask(data, w, h, strength, isHighRes) {
+    const total = w * h;
+    const lum = new Float32Array(total);
+    for (let i = 0, p = 0; i < total; i++, p += 4) {
+      lum[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    }
+
+    const passes = isHighRes ? 2 : 1;
+    let src = lum;
+    const tmp = new Float32Array(total);
+    let blur = new Float32Array(total);
+
+    for (let pass = 0; pass < passes; pass++) {
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        tmp[row] = (src[row] * 3 + src[row + 1]) * 0.25;
+        for (let x = 1; x < w - 1; x++) {
+          tmp[row + x] = (src[row + x - 1] + src[row + x] * 2 + src[row + x + 1]) * 0.25;
+        }
+        tmp[row + w - 1] = (src[row + w - 2] + src[row + w - 1] * 3) * 0.25;
+      }
+      for (let x = 0; x < w; x++) {
+        blur[x] = (tmp[x] * 3 + tmp[w + x]) * 0.25;
+        for (let y = 1; y < h - 1; y++) {
+          const idx = y * w + x;
+          blur[idx] = (tmp[idx - w] + tmp[idx] * 2 + tmp[idx + w]) * 0.25;
+        }
+        const last = (h - 1) * w + x;
+        blur[last] = (tmp[last - w] + tmp[last] * 3) * 0.25;
+      }
+      src = blur;
+      if (pass + 1 < passes) blur = new Float32Array(total);
+    }
+
+    const amount = (strength / 100) * 2.4;
+    const threshold = 4.5;
+
+    for (let i = 0, p = 0; i < total; i++, p += 4) {
+      const diff = lum[i] - src[i];
+      const absD = diff < 0 ? -diff : diff;
+      if (absD <= threshold) continue;
+      const eff = (diff > 0 ? (absD - threshold) : -(absD - threshold)) * amount;
+      const boost = (eff > 0 && lum[i] > 235) ? eff * 0.4 : eff;
+
+      const r = data[p] + boost;
+      const g = data[p + 1] + boost;
+      const b = data[p + 2] + boost;
+      data[p]     = r < 0 ? 0 : r > 255 ? 255 : r;
+      data[p + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+      data[p + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+  }
+
   // =========================================================
-  // 4. VẼ KHUNG CHỈNH 4 GÓC & KÍNH LÚP
+  // 4. TẨY THÔNG MINH (XÓA MẢNG Ố & BẢO VỆ CHỮ / CON DẤU)
+  // =========================================================
+  function applyAllEraserStrokes(canvas, strokes, mode) {
+    if (!strokes || !strokes.length) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    for (let i = 0; i < strokes.length; i++) {
+      applySingleEraserStroke(ctx, w, h, strokes[i], mode);
+    }
+  }
+
+  function applySingleEraserStroke(ctx, w, h, stroke, mode) {
+    if (!stroke.points || !stroke.points.length) return;
+    const minDim = Math.min(w, h);
+    const radius = Math.max(3, stroke.sizeNorm * minDim);
+    const feather = Math.max(2, Math.round(radius * 0.25));
+    const pad = Math.ceil(radius + feather + 6);
+
+    let minX = w, minY = h, maxX = 0, maxY = 0;
+    const pts = stroke.points.map(pt => {
+      const px = pt.x * w, py = pt.y * h;
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+      return { x: px, y: py };
+    });
+
+    const bx = Math.max(0, Math.floor(minX - pad));
+    const by = Math.max(0, Math.floor(minY - pad));
+    const ex = Math.min(w, Math.ceil(maxX + pad));
+    const ey = Math.min(h, Math.ceil(maxY + pad));
+    const bw = ex - bx, bh = ey - by;
+    if (bw <= 0 || bh <= 0) return;
+
+    const maskC = document.createElement('canvas');
+    maskC.width = bw; maskC.height = bh;
+    const mctx = maskC.getContext('2d');
+    mctx.strokeStyle = '#fff';
+    mctx.fillStyle = '#fff';
+    mctx.lineCap = 'round';
+    mctx.lineJoin = 'round';
+    mctx.lineWidth = Math.max(2, (radius - feather * 0.4) * 2);
+    mctx.shadowColor = '#fff';
+    mctx.shadowBlur = feather;
+
+    if (pts.length === 1) {
+      mctx.beginPath();
+      mctx.arc(pts[0].x - bx, pts[0].y - by, Math.max(1, radius - feather * 0.4), 0, Math.PI * 2);
+      mctx.fill();
+    } else {
+      mctx.beginPath();
+      mctx.moveTo(pts[0].x - bx, pts[0].y - by);
+      for (let i = 1; i < pts.length; i++) mctx.lineTo(pts[i].x - bx, pts[i].y - by);
+      mctx.stroke();
+    }
+
+    const maskData = mctx.getImageData(0, 0, bw, bh).data;
+    const imgData = ctx.getImageData(bx, by, bw, bh);
+    const d = imgData.data;
+
+    let bgR = 255, bgG = 255, bgB = 255;
+    if (mode === 'original') {
+      const sR = [], sG = [], sB = [];
+      for (let i = 0; i < d.length; i += 16) {
+        if (maskData[i + 3] < 20) { sR.push(d[i]); sG.push(d[i + 1]); sB.push(d[i + 2]); }
+      }
+      if (sR.length > 10) {
+        sR.sort((a, b) => a - b); sG.sort((a, b) => a - b); sB.sort((a, b) => a - b);
+        const idx = Math.floor(sR.length * 0.86);
+        bgR = sR[idx]; bgG = sG[idx]; bgB = sB[idx];
+      }
+    }
+
+    const protect = stroke.protectText;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = maskData[i + 3];
+      if (a === 0) continue;
+      let blend = a / 255;
+
+      if (protect) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+
+        let stainWeight = 1;
+        if (lum <= 92) stainWeight = 0;
+        else if (lum < 148) stainWeight = (lum - 92) / 56;
+
+        if (chroma > 46 && lum < 205) {
+          const colorKeep = Math.min(1, (chroma - 46) / 36);
+          stainWeight *= (1 - colorKeep);
+        }
+        blend *= stainWeight;
+      }
+
+      if (blend > 0.004) {
+        d[i]     = d[i]     + (bgR - d[i])     * blend;
+        d[i + 1] = d[i + 1] + (bgG - d[i + 1]) * blend;
+        d[i + 2] = d[i + 2] + (bgB - d[i + 2]) * blend;
+      }
+    }
+    ctx.putImageData(imgData, bx, by);
+    maskC.width = 0; maskC.height = 0;
+  }
+
+  // =========================================================
+  // 5. VẼ KHUNG CHỈNH 4 GÓC & KÍNH LÚP
   // =========================================================
   function drawCropEditor() {
     if (activeIdx < 0 || !pages[activeIdx]) return;
     const page = pages[activeIdx];
     const src = page.canvas;
     const wrap = document.getElementById('cropWrap');
-    const maxW = Math.max(200, wrap.clientWidth - 16);
-    const maxH = Math.max(200, wrap.clientHeight - 16);
+    if (wrap.clientWidth < 20 || wrap.clientHeight < 20) return;
+
+    const maxW = Math.max(180, wrap.clientWidth - 16);
+    const maxH = Math.max(180, wrap.clientHeight - 16);
     const scale = Math.min(maxW / src.width, maxH / src.height);
 
     const cw = Math.round(src.width * scale);
@@ -846,21 +1948,22 @@
     cropCtx.closePath();
     cropCtx.stroke();
 
+    const dotR = isMobile() ? 11 : 8;
     pts.forEach((p, idx) => {
       cropCtx.beginPath();
-      cropCtx.arc(p.x, p.y, draggingCorner === idx ? 10 : 8, 0, Math.PI * 2);
+      cropCtx.arc(p.x, p.y, draggingCorner === idx ? dotR + 3 : dotR, 0, Math.PI * 2);
       cropCtx.fillStyle = draggingCorner === idx ? '#facc15' : '#3b82f6';
       cropCtx.fill();
-      cropCtx.lineWidth = 2;
+      cropCtx.lineWidth = 2.5;
       cropCtx.strokeStyle = '#ffffff';
       cropCtx.stroke();
     });
 
-    if (draggingCorner !== -1 && pointerPos) {
+    if (draggingCorner !== -1) {
       const pt = page.corners[draggingCorner];
-      const lr = 56;
-      const lx = pts[draggingCorner].x > cw / 2 ? lr + 14 : cw - lr - 14;
-      const ly = lr + 14;
+      const lr = isMobile() ? 48 : 56;
+      const lx = pts[draggingCorner].x > cw / 2 ? lr + 12 : cw - lr - 12;
+      const ly = pts[draggingCorner].y < ch * 0.35 ? ch - lr - 12 : lr + 12;
       const zoom = 2.2;
       const sampleR = lr / zoom;
 
@@ -891,39 +1994,63 @@
     }
   }
 
-  function schedulePreview(immediate) {
+  function schedulePreview(immediate, forceFastBilinear) {
     if (previewTimer) clearTimeout(previewTimer);
-    if (immediate) updatePreview();
-    else previewTimer = setTimeout(updatePreview, 120);
+    if (immediate) updatePreview(true, !!forceFastBilinear);
+    else previewTimer = setTimeout(() => updatePreview(true, !!forceFastBilinear), 110);
   }
 
-  function updatePreview() {
+  function updatePreviewInfo() {
+    if (activeIdx < 0 || !pages[activeIdx]) { previewInfo.textContent = ''; return; }
+    const exp = estimateExportDimensions(pages[activeIdx]);
+    const fmt = exportFormat.value;
+    const qText = fmt === 'png' ? 'PNG' : (chkAntiBlur.checked ? `JPG ${jpegQualityRange.value}%` : 'JPG 75%');
+    previewInfo.textContent = `Xuất dự kiến: ${exp.w} × ${exp.h}px (${qText})`;
+  }
+
+  function updatePreview(rebuildBase, forceFastBilinear) {
     if (activeIdx < 0 || !pages[activeIdx]) return;
     const page = pages[activeIdx];
-    const out = renderProcessedPage(page, PREVIEW_MAX_DIM);
-    previewCanvas.width = out.width;
-    previewCanvas.height = out.height;
-    previewCtx.clearRect(0, 0, out.width, out.height);
-    previewCtx.drawImage(out, 0, 0);
-    previewInfo.textContent = `${out.width} × ${out.height}px`;
+    if (rebuildBase || !page._previewBaseCanvas) {
+      page._previewBaseCanvas = renderPreviewBasePage(page, !!forceFastBilinear);
+    }
+    const base = page._previewBaseCanvas;
+    previewCanvas.width = base.width;
+    previewCanvas.height = base.height;
+    previewCtx.clearRect(0, 0, base.width, base.height);
+    previewCtx.drawImage(base, 0, 0);
+
+    if (page.eraseStrokes && page.eraseStrokes.length > 0) {
+      applyAllEraserStrokes(previewCanvas, page.eraseStrokes, page.settings.mode);
+    }
+    updatePreviewInfo();
+    updateEraserButtons();
   }
 
-  function getCanvasCoord(e) {
-    const rect = cropCanvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  function updateEraserButtons() {
+    const page = activeIdx >= 0 ? pages[activeIdx] : null;
+    const count = page && page.eraseStrokes ? page.eraseStrokes.length : 0;
+    btnUndoErase.disabled = count === 0;
+    btnResetErase.disabled = count === 0;
+    btnUndoErase.textContent = count > 0 ? `Hoàn tác (${count})` : 'Hoàn tác';
+  }
+
+  function getCanvasCoord(canvas, e) {
+    const rect = canvas.getBoundingClientRect();
     return {
-      cx: (clientX - rect.left) * (cropCanvas.width / rect.width),
-      cy: (clientY - rect.top) * (cropCanvas.height / rect.height)
+      cx: (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width)),
+      cy: (e.clientY - rect.top) * (canvas.height / Math.max(1, rect.height)),
+      rect
     };
   }
 
-  function onPointerDown(e) {
+  cropCanvas.addEventListener('pointerdown', (e) => {
     if (activeIdx < 0) return;
     const page = pages[activeIdx];
     const scale = cropCanvas.width / page.canvas.width;
-    const { cx, cy } = getCanvasCoord(e);
-    let best = -1, bestDist = 26;
+    const { cx, cy } = getCanvasCoord(cropCanvas, e);
+    const hitR = e.pointerType === 'touch' ? 40 : 26;
+    let best = -1, bestDist = hitR;
     page.corners.forEach((p, idx) => {
       const d = Math.hypot(p.x * scale - cx, p.y * scale - cy);
       if (d < bestDist) { bestDist = d; best = idx; }
@@ -931,102 +2058,338 @@
     if (best !== -1) {
       e.preventDefault();
       draggingCorner = best;
-      pointerPos = { cx, cy };
+      cropPointerId = e.pointerId;
+      try { cropCanvas.setPointerCapture(e.pointerId); } catch (_) {}
       drawCropEditor();
     }
-  }
+  });
 
-  function onPointerMove(e) {
-    if (draggingCorner === -1 || activeIdx < 0) return;
+  cropCanvas.addEventListener('pointermove', (e) => {
+    if (draggingCorner === -1 || e.pointerId !== cropPointerId || activeIdx < 0) return;
     e.preventDefault();
     const page = pages[activeIdx];
     const scale = cropCanvas.width / page.canvas.width;
-    const { cx, cy } = getCanvasCoord(e);
-    pointerPos = { cx, cy };
+    const { cx, cy } = getCanvasCoord(cropCanvas, e);
     page.corners[draggingCorner] = {
       x: Math.max(0, Math.min(page.canvas.width, cx / scale)),
       y: Math.max(0, Math.min(page.canvas.height, cy / scale))
     };
+    page._previewBaseCanvas = null;
     drawCropEditor();
-    schedulePreview(false);
-  }
+    if (!isMobile()) schedulePreview(false, true);
+  });
 
-  function onPointerUp() {
-    if (draggingCorner === -1) return;
+  function finishCropDrag(e) {
+    if (draggingCorner === -1 || e.pointerId !== cropPointerId) return;
     draggingCorner = -1;
-    pointerPos = null;
+    cropPointerId = null;
     drawCropEditor();
-    schedulePreview(true);
+    schedulePreview(true, false);
+  }
+  cropCanvas.addEventListener('pointerup', finishCropDrag);
+  cropCanvas.addEventListener('pointercancel', finishCropDrag);
+
+  function setEraserMode(on) {
+    eraserActive = on;
+    btnEraser.classList.toggle('btn-active', on);
+    eraserBar.classList.toggle('show', on);
+    previewCanvas.classList.toggle('eraser-on', on);
+    previewTitle.textContent = on ? '2. Đang bật Tẩy thông minh (quét lên vết ố)' : '2. Xem trước kết quả';
+    if (!on) brushCursor.style.display = 'none';
+    if (on && isMobile()) setMobileTab('preview');
   }
 
-  cropCanvas.addEventListener('mousedown', onPointerDown);
-  window.addEventListener('mousemove', onPointerMove);
-  window.addEventListener('mouseup', onPointerUp);
-  cropCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
-  window.addEventListener('touchmove', onPointerMove, { passive: false });
-  window.addEventListener('touchend', onPointerUp);
+  btnEraser.addEventListener('click', () => setEraserMode(!eraserActive));
+  brushSize.addEventListener('input', () => { brushSizeVal.textContent = brushSize.value; });
+
+  btnUndoErase.addEventListener('click', () => {
+    if (activeIdx < 0 || !pages[activeIdx].eraseStrokes.length) return;
+    pages[activeIdx].eraseStrokes.pop();
+    updatePreview(false, false);
+  });
+
+  btnResetErase.addEventListener('click', () => {
+    if (activeIdx < 0 || !pages[activeIdx].eraseStrokes.length) return;
+    pages[activeIdx].eraseStrokes.length = 0;
+    updatePreview(false, false);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && eraserActive && activeIdx >= 0) {
+      if (pages[activeIdx].eraseStrokes.length) {
+        e.preventDefault();
+        pages[activeIdx].eraseStrokes.pop();
+        updatePreview(false, false);
+      }
+    }
+  });
+
+  function updateBrushCursor(e) {
+    if (!eraserActive || e.pointerType === 'touch') {
+      brushCursor.style.display = 'none';
+      return;
+    }
+    const rect = previewCanvas.getBoundingClientRect();
+    if (!rect.width || !previewCanvas.width) return;
+    const minDimScreen = Math.min(rect.width, rect.height);
+    const sizeNorm = parseInt(brushSize.value, 10) / 1000;
+    const diam = Math.max(8, sizeNorm * minDimScreen * 2);
+    brushCursor.style.width = diam + 'px';
+    brushCursor.style.height = diam + 'px';
+    brushCursor.style.left = e.clientX + 'px';
+    brushCursor.style.top = e.clientY + 'px';
+    brushCursor.style.display = 'block';
+  }
+
+  previewCanvas.addEventListener('pointerenter', updateBrushCursor);
+  previewCanvas.addEventListener('pointerleave', () => { brushCursor.style.display = 'none'; });
+
+  previewCanvas.addEventListener('pointerdown', (e) => {
+    if (!eraserActive || activeIdx < 0 || !previewCanvas.width) return;
+    e.preventDefault();
+    const { cx, cy } = getCanvasCoord(previewCanvas, e);
+    const nx = Math.max(0, Math.min(1, cx / previewCanvas.width));
+    const ny = Math.max(0, Math.min(1, cy / previewCanvas.height));
+    const sizeNorm = parseInt(brushSize.value, 10) / 1000;
+
+    isErasing = true;
+    erasePointerId = e.pointerId;
+    try { previewCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+    currentStroke = {
+      protectText: chkProtectText.checked,
+      sizeNorm: sizeNorm,
+      points: [{ x: nx, y: ny }]
+    };
+
+    applySingleEraserStroke(
+      previewCtx, previewCanvas.width, previewCanvas.height,
+      { protectText: currentStroke.protectText, sizeNorm: currentStroke.sizeNorm, points: [{ x: nx, y: ny }] },
+      pages[activeIdx].settings.mode
+    );
+  });
+
+  previewCanvas.addEventListener('pointermove', (e) => {
+    updateBrushCursor(e);
+    if (!isErasing || e.pointerId !== erasePointerId || !currentStroke || activeIdx < 0) return;
+    e.preventDefault();
+    const { cx, cy } = getCanvasCoord(previewCanvas, e);
+    const nx = Math.max(0, Math.min(1, cx / previewCanvas.width));
+    const ny = Math.max(0, Math.min(1, cy / previewCanvas.height));
+    const prev = currentStroke.points[currentStroke.points.length - 1];
+    if (Math.hypot((nx - prev.x) * previewCanvas.width, (ny - prev.y) * previewCanvas.height) < 2) return;
+
+    currentStroke.points.push({ x: nx, y: ny });
+    applySingleEraserStroke(
+      previewCtx, previewCanvas.width, previewCanvas.height,
+      { protectText: currentStroke.protectText, sizeNorm: currentStroke.sizeNorm, points: [prev, { x: nx, y: ny }] },
+      pages[activeIdx].settings.mode
+    );
+  });
+
+  function finishErase(e) {
+    if (!isErasing || e.pointerId !== erasePointerId) return;
+    isErasing = false;
+    erasePointerId = null;
+    if (currentStroke && activeIdx >= 0) {
+      pages[activeIdx].eraseStrokes.push(currentStroke);
+      currentStroke = null;
+      updatePreview(false, false);
+    }
+  }
+  previewCanvas.addEventListener('pointerup', finishErase);
+  previewCanvas.addEventListener('pointercancel', finishErase);
 
   // =========================================================
-  // 5. GIAO DIỆN DANH SÁCH TRANG & CÔNG CỤ
+  // 6. DANH SÁCH TRANG, KÉO THẢ & ĐỒNG BỘ TÙY CHỌN
   // =========================================================
   function getPageSubText(s) {
     const modeLabel = s.mode === 'scan' ? 'Scan' : s.mode === 'bw' ? 'B&W' : 'Gốc';
-    return s.cleanWrinkle ? `${modeLabel} • Khử nhăn ${s.cleanStrength}%` : modeLabel;
+    const tags = [modeLabel];
+    if (s.cleanWrinkle) tags.push(`Nhăn ${s.cleanStrength}`);
+    if (s.sharpen) tags.push(`Nét ${s.sharpenStrength}`);
+    return tags.join(' • ');
   }
+
+  function syncControlStates() {
+    cleanStrength.disabled = !chkCleanWrinkle.checked;
+    cleanVal.classList.toggle('ctrl-dim', !chkCleanWrinkle.checked);
+
+    sharpenStrength.disabled = !chkSharpen.checked;
+    sharpenVal.classList.toggle('ctrl-dim', !chkSharpen.checked);
+
+    inkBoostStrength.disabled = !chkInkBoost.checked;
+    inkBoostVal.classList.toggle('ctrl-dim', !chkInkBoost.checked);
+
+    const highResOn = chkHighRes.checked;
+    resTarget.disabled = !highResOn;
+    const showUpscale = highResOn && resTarget.value === 'upscale';
+    upscaleWrap.classList.toggle('hidden', !showUpscale);
+    upscaleFactor.disabled = !showUpscale;
+
+    const isPng = exportFormat.value === 'png';
+    antiBlurGroup.classList.toggle('ctrl-dim', isPng);
+    chkAntiBlur.disabled = isPng;
+    jpegQualityRange.disabled = isPng || !chkAntiBlur.checked;
+    jpegQualityVal.classList.toggle('ctrl-dim', isPng || !chkAntiBlur.checked);
+    jpegQualityVal.textContent = isPng ? '100%' : (chkAntiBlur.checked ? `${jpegQualityRange.value}%` : '75%');
+  }
+
+  function updateExportControls() {
+    const fmt = exportFormat.value;
+    pdfSize.classList.toggle('hidden', fmt !== 'pdf');
+    const n = pages.length;
+    if (fmt === 'pdf') btnExport.textContent = `Xuất PDF (${n})`;
+    else if (fmt === 'jpg') btnExport.textContent = `Xuất ${n} ảnh JPG`;
+    else if (fmt === 'png') btnExport.textContent = `Xuất ${n} ảnh PNG`;
+    else btnExport.textContent = `Xuất ZIP (${n} ảnh)`;
+    syncControlStates();
+    updatePreviewInfo();
+  }
+
+  exportFormat.addEventListener('change', updateExportControls);
+
+  function onGlobalExportSettingChange() {
+    upscaleVal.textContent = parseFloat(upscaleFactor.value).toFixed(1) + 'x';
+    syncControlStates();
+    updatePreviewInfo();
+  }
+  chkHighRes.addEventListener('change', onGlobalExportSettingChange);
+  resTarget.addEventListener('change', onGlobalExportSettingChange);
+  upscaleFactor.addEventListener('input', onGlobalExportSettingChange);
+  chkAntiBlur.addEventListener('change', onGlobalExportSettingChange);
+  jpegQualityRange.addEventListener('input', onGlobalExportSettingChange);
 
   function refreshUI() {
     pageCount.textContent = pages.length;
     btnExport.disabled = pages.length === 0;
     btnClearAll.disabled = pages.length === 0;
-    btnExport.textContent = `Xuất file PDF (${pages.length} trang)`;
+    updateExportControls();
     emptyState.style.display = pages.length === 0 ? 'flex' : 'none';
 
     pageList.innerHTML = '';
     pages.forEach((p, idx) => {
       const div = document.createElement('div');
       div.className = 'page-item' + (idx === activeIdx ? ' active' : '');
+      div.dataset.idx = idx;
       div.onclick = () => selectPage(idx);
 
       div.innerHTML = `
+        <div class="drag-handle" title="Giữ và kéo để đổi vị trí trang">⠿</div>
         <img class="page-thumb" src="${p.thumbUrl}" alt="">
         <div class="page-meta">
           <div class="page-title" title="${escapeHtml(p.name)}">Trang ${idx + 1}</div>
           <div class="page-sub">${getPageSubText(p.settings)}</div>
-          <div class="page-btns">
-            <button data-act="up" title="Lên">↑</button>
-            <button data-act="down" title="Xuống">↓</button>
-            <button data-act="del" class="btn-danger" title="Xóa">✕</button>
-          </div>
         </div>
+        <button class="page-del btn-danger" title="Xóa trang">✕</button>
       `;
-      div.querySelector('[data-act="up"]').onclick = (e) => { e.stopPropagation(); movePage(idx, -1); };
-      div.querySelector('[data-act="down"]').onclick = (e) => { e.stopPropagation(); movePage(idx, 1); };
-      div.querySelector('[data-act="del"]').onclick = (e) => { e.stopPropagation(); deletePage(idx); };
+
+      const handle = div.querySelector('.drag-handle');
+      handle.addEventListener('pointerdown', (e) => startPageReorder(e, idx, div));
+      div.querySelector('.page-del').onclick = (e) => { e.stopPropagation(); deletePage(idx); };
       pageList.appendChild(div);
     });
 
     if (activeIdx >= 0 && pages[activeIdx]) {
       syncControlsFromPage(pages[activeIdx]);
       drawCropEditor();
-      schedulePreview(true);
+      updatePreview(false, false);
+    } else {
+      cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
+      previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+      previewInfo.textContent = '';
+      updateEraserButtons();
     }
   }
+
+  function startPageReorder(e, idx, itemEl) {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = itemEl.getBoundingClientRect();
+    const ghost = itemEl.cloneNode(true);
+    ghost.classList.add('drag-ghost');
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    ghost.style.left = rect.left + 'px';
+    ghost.style.top = rect.top + 'px';
+    document.body.appendChild(ghost);
+
+    itemEl.classList.add('is-dragging');
+    const horizontal = getComputedStyle(pageList).flexDirection === 'row';
+
+    reorderState = {
+      pointerId: e.pointerId,
+      fromIdx: idx,
+      toIdx: idx,
+      horizontal,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      ghost,
+      itemEl
+    };
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (!reorderState || e.pointerId !== reorderState.pointerId) return;
+    e.preventDefault();
+    const st = reorderState;
+    st.ghost.style.left = (e.clientX - st.offsetX) + 'px';
+    st.ghost.style.top = (e.clientY - st.offsetY) + 'px';
+
+    const items = Array.from(pageList.querySelectorAll('.page-item'));
+    items.forEach(el => el.classList.remove('drop-before', 'drop-after'));
+
+    let targetIdx = st.fromIdx;
+    for (let i = 0; i < items.length; i++) {
+      const r = items[i].getBoundingClientRect();
+      const mid = st.horizontal ? (r.left + r.width / 2) : (r.top + r.height / 2);
+      const pos = st.horizontal ? e.clientX : e.clientY;
+      if (pos < mid) {
+        targetIdx = i;
+        if (i !== st.fromIdx) items[i].classList.add('drop-before');
+        break;
+      }
+      if (i === items.length - 1) {
+        targetIdx = items.length - 1;
+        if (i !== st.fromIdx) items[i].classList.add('drop-after');
+      }
+    }
+
+    const lr = pageList.getBoundingClientRect();
+    if (st.horizontal) {
+      if (e.clientX < lr.left + 35) pageList.scrollLeft -= 12;
+      else if (e.clientX > lr.right - 35) pageList.scrollLeft += 12;
+    } else {
+      if (e.clientY < lr.top + 35) pageList.scrollTop -= 12;
+      else if (e.clientY > lr.bottom - 35) pageList.scrollTop += 12;
+    }
+    st.toIdx = targetIdx;
+  });
+
+  function endPageReorder(e) {
+    if (!reorderState || e.pointerId !== reorderState.pointerId) return;
+    const st = reorderState;
+    reorderState = null;
+
+    st.ghost.remove();
+    st.itemEl.classList.remove('is-dragging');
+    pageList.querySelectorAll('.page-item').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+
+    if (st.fromIdx !== st.toIdx) {
+      const activePageObj = pages[activeIdx];
+      const moved = pages.splice(st.fromIdx, 1)[0];
+      pages.splice(st.toIdx, 0, moved);
+      activeIdx = pages.indexOf(activePageObj);
+      refreshUI();
+    }
+  }
+  window.addEventListener('pointerup', endPageReorder);
+  window.addEventListener('pointercancel', endPageReorder);
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
-
   function selectPage(idx) { activeIdx = idx; refreshUI(); }
-
-  function movePage(idx, delta) {
-    const target = idx + delta;
-    if (target < 0 || target >= pages.length) return;
-    const tmp = pages[idx]; pages[idx] = pages[target]; pages[target] = tmp;
-    if (activeIdx === idx) activeIdx = target;
-    else if (activeIdx === target) activeIdx = idx;
-    refreshUI();
-  }
-
   function deletePage(idx) {
     pages.splice(idx, 1);
     if (pages.length === 0) activeIdx = -1;
@@ -1035,44 +2398,77 @@
   }
 
   function syncControlsFromPage(page) {
-    filterMode.value = page.settings.mode;
-    chkCleanWrinkle.checked = page.settings.cleanWrinkle;
-    cleanStrength.value = page.settings.cleanStrength;
-    cleanVal.textContent = page.settings.cleanStrength;
+    const s = page.settings;
+    filterMode.value = s.mode;
+    chkCleanWrinkle.checked = s.cleanWrinkle;
+    cleanStrength.value = s.cleanStrength;
+    cleanVal.textContent = s.cleanStrength;
+
+    chkSharpen.checked = s.sharpen;
+    sharpenStrength.value = s.sharpenStrength;
+    sharpenVal.textContent = s.sharpenStrength;
+
+    chkInkBoost.checked = s.inkBoost;
+    inkBoostStrength.value = s.inkBoostStrength;
+    inkBoostVal.textContent = s.inkBoostStrength;
+
+    chkBicubic.checked = s.bicubic;
+    syncControlStates();
   }
 
-  function onSettingsChange() {
+  function onPageSettingsChange() {
     cleanVal.textContent = cleanStrength.value;
+    sharpenVal.textContent = sharpenStrength.value;
+    inkBoostVal.textContent = inkBoostStrength.value;
+    syncControlStates();
+
     if (activeIdx < 0) return;
-    const s = pages[activeIdx].settings;
+    const page = pages[activeIdx];
+    const s = page.settings;
     s.mode = filterMode.value;
     s.cleanWrinkle = chkCleanWrinkle.checked;
     s.cleanStrength = parseInt(cleanStrength.value, 10);
+    s.sharpen = chkSharpen.checked;
+    s.sharpenStrength = parseInt(sharpenStrength.value, 10);
+    s.inkBoost = chkInkBoost.checked;
+    s.inkBoostStrength = parseInt(inkBoostStrength.value, 10);
+    s.bicubic = chkBicubic.checked;
+    page._previewBaseCanvas = null;
+
     const items = pageList.querySelectorAll('.page-sub');
     if (items[activeIdx]) items[activeIdx].textContent = getPageSubText(s);
-    schedulePreview(false);
+    schedulePreview(false, false);
   }
 
-  filterMode.addEventListener('change', onSettingsChange);
-  chkCleanWrinkle.addEventListener('change', onSettingsChange);
-  cleanStrength.addEventListener('input', onSettingsChange);
+  filterMode.addEventListener('change', onPageSettingsChange);
+  chkCleanWrinkle.addEventListener('change', onPageSettingsChange);
+  cleanStrength.addEventListener('input', onPageSettingsChange);
+  chkSharpen.addEventListener('change', onPageSettingsChange);
+  sharpenStrength.addEventListener('input', onPageSettingsChange);
+  chkInkBoost.addEventListener('change', onPageSettingsChange);
+  inkBoostStrength.addEventListener('input', onPageSettingsChange);
+  chkBicubic.addEventListener('change', onPageSettingsChange);
 
   btnAutoCorner.addEventListener('click', () => {
     if (activeIdx < 0) return;
-    pages[activeIdx].corners = detectCorners(pages[activeIdx].canvas);
+    const p = pages[activeIdx];
+    p.corners = detectCornersAdvanced(p.canvas);
+    p._previewBaseCanvas = null;
     drawCropEditor();
-    schedulePreview(true);
+    schedulePreview(true, false);
   });
 
   btnFullCorner.addEventListener('click', () => {
     if (activeIdx < 0) return;
-    const c = pages[activeIdx].canvas;
-    pages[activeIdx].corners = [
+    const p = pages[activeIdx];
+    const c = p.canvas;
+    p.corners = [
       { x: 0, y: 0 }, { x: c.width, y: 0 },
       { x: c.width, y: c.height }, { x: 0, y: c.height }
     ];
+    p._previewBaseCanvas = null;
     drawCropEditor();
-    schedulePreview(true);
+    schedulePreview(true, false);
   });
 
   btnRotate.addEventListener('click', () => {
@@ -1086,23 +2482,33 @@
     rctx.rotate(Math.PI / 2);
     rctx.drawImage(p.canvas, 0, 0);
     p.canvas = rot;
+    p.rotation = (p.rotation + 90) % 360;
 
     const nc = p.corners.map(pt => ({ x: oldH - pt.y, y: pt.x }));
     p.corners = [nc[3], nc[0], nc[1], nc[2]];
+    if (p.eraseStrokes && p.eraseStrokes.length) {
+      p.eraseStrokes.forEach(st => {
+        st.points = st.points.map(pt => ({ x: 1 - pt.y, y: pt.x }));
+      });
+    }
+    p._previewBaseCanvas = null;
 
     const thumb = document.createElement('canvas');
-    const ts = Math.min(96 / rot.width, 128 / rot.height);
+    const ts = Math.min(110 / rot.width, 140 / rot.height);
     thumb.width = Math.max(1, Math.round(rot.width * ts));
     thumb.height = Math.max(1, Math.round(rot.height * ts));
     thumb.getContext('2d').drawImage(rot, 0, 0, thumb.width, thumb.height);
-    p.thumbUrl = thumb.toDataURL('image/jpeg', 0.7);
+    p.thumbUrl = thumb.toDataURL('image/jpeg', 0.72);
     refreshUI();
   });
 
   btnApplyAll.addEventListener('click', () => {
     if (activeIdx < 0) return;
     const cur = pages[activeIdx].settings;
-    pages.forEach(p => { p.settings = { ...cur }; });
+    pages.forEach(p => {
+      p.settings = { ...cur };
+      p._previewBaseCanvas = null;
+    });
     refreshUI();
   });
 
@@ -1110,6 +2516,7 @@
     if (!pages.length) return;
     pages.length = 0;
     activeIdx = -1;
+    setEraserMode(false);
     refreshUI();
   });
 
@@ -1139,10 +2546,15 @@
     if (imgs.length) addFiles(imgs);
   });
 
-  window.addEventListener('resize', () => { if (activeIdx >= 0) drawCropEditor(); });
+  window.addEventListener('resize', () => {
+    if (activeIdx >= 0) drawCropEditor();
+  });
+
+  // Khởi tạo trạng thái ban đầu của các nút/thanh trượt
+  syncControlStates();
 
   // =========================================================
-  // 6. TẠO FILE PDF NHIỀU TRANG THUẦN JAVASCRIPT
+  // 7. XUẤT PDF, XUẤT NHIỀU FILE ẢNH (JPG/PNG) & ĐÓNG GÓI ZIP
   // =========================================================
   function dataURLToBytes(dataURL) {
     const b64 = dataURL.split(',')[1];
@@ -1150,6 +2562,17 @@
     const arr = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     return arr;
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 6000);
   }
 
   function buildPDF(jpegPages, sizeMode) {
@@ -1223,44 +2646,149 @@
     return new Blob(chunks, { type: 'application/pdf' });
   }
 
+  const crcTable = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function buildZIP(files) {
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    const now = new Date();
+    const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+
+    for (let i = 0; i < files.length; i++) {
+      const nameBytes = enc.encode(files[i].name);
+      const data = files[i].bytes;
+      const crc = crc32(data);
+
+      const lh = new ArrayBuffer(30);
+      const lv = new DataView(lh);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+
+      localParts.push(new Uint8Array(lh), nameBytes, data);
+
+      const ch = new ArrayBuffer(46);
+      const cv = new DataView(ch);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+
+      centralParts.push(new Uint8Array(ch), nameBytes);
+      offset += 30 + nameBytes.length + data.length;
+    }
+
+    let cdSize = 0;
+    centralParts.forEach(p => cdSize += p.length);
+
+    const eocd = new ArrayBuffer(22);
+    const ev = new DataView(eocd);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
+  }
+
   btnExport.addEventListener('click', async () => {
     if (!pages.length) return;
-    const quality = parseFloat(pdfQuality.value);
+    const fmt = exportFormat.value;
+    const quality = chkAntiBlur.checked ? (parseInt(jpegQualityRange.value, 10) / 100) : 0.75;
     const sizeMode = pdfSize.value;
-    const jpegPages = [];
+    const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
 
-    showProgress('Đang xử lý & tạo PDF...', '', 0);
+    showProgress('Đang xử lý tài liệu...', '', 0);
     try {
-      for (let i = 0; i < pages.length; i++) {
-        showProgress(
-          `Đang xử lý trang ${i + 1}/${pages.length}`,
-          pages[i].name,
-          ((i + 0.2) / pages.length) * 90
-        );
+      if (fmt === 'pdf') {
+        const jpegPages = [];
+        for (let i = 0; i < pages.length; i++) {
+          showProgress(`Đang xử lý trang ${i + 1}/${pages.length}`, pages[i].name, ((i + 0.2) / pages.length) * 90);
+          await yieldFrame();
+          const canvas = await renderExportPage(pages[i]);
+          const dataURL = canvas.toDataURL('image/jpeg', quality);
+          jpegPages.push({ bytes: dataURLToBytes(dataURL), width: canvas.width, height: canvas.height });
+          canvas.width = 0; canvas.height = 0;
+        }
+        showProgress('Đang đóng gói PDF...', 'Sắp hoàn tất', 95);
         await yieldFrame();
-        const canvas = renderProcessedPage(pages[i], EXPORT_MAX_DIM);
-        const dataURL = canvas.toDataURL('image/jpeg', quality);
-        jpegPages.push({
-          bytes: dataURLToBytes(dataURL),
-          width: canvas.width,
-          height: canvas.height
-        });
+        const blob = buildPDF(jpegPages, sizeMode);
+        triggerDownload(blob, `tai-lieu-scan-${ts}.pdf`);
+      } else if (fmt === 'zip-jpg') {
+        const zipFiles = [];
+        for (let i = 0; i < pages.length; i++) {
+          showProgress(`Đang tạo ảnh ${i + 1}/${pages.length}`, pages[i].name, ((i + 0.2) / pages.length) * 90);
+          await yieldFrame();
+          const canvas = await renderExportPage(pages[i]);
+          const dataURL = canvas.toDataURL('image/jpeg', quality);
+          const num = String(i + 1).padStart(2, '0');
+          zipFiles.push({ name: `trang-${num}.jpg`, bytes: dataURLToBytes(dataURL) });
+          canvas.width = 0; canvas.height = 0;
+        }
+        showProgress('Đang nén file ZIP...', 'Sắp hoàn tất', 95);
+        await yieldFrame();
+        const blob = buildZIP(zipFiles);
+        triggerDownload(blob, `tai-lieu-anh-${ts}.zip`);
+      } else {
+        const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+        const ext = fmt === 'png' ? 'png' : 'jpg';
+        for (let i = 0; i < pages.length; i++) {
+          showProgress(`Đang xuất ảnh ${i + 1}/${pages.length}`, `trang-${String(i + 1).padStart(2, '0')}.${ext}`, ((i + 0.3) / pages.length) * 100);
+          await yieldFrame();
+          const canvas = await renderExportPage(pages[i]);
+          const dataURL = fmt === 'png' ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality);
+          const blob = new Blob([dataURLToBytes(dataURL)], { type: mime });
+          canvas.width = 0; canvas.height = 0;
+          const num = String(i + 1).padStart(2, '0');
+          triggerDownload(blob, `tai-lieu-trang-${num}.${ext}`);
+          if (i < pages.length - 1) await sleep(260);
+        }
       }
-
-      showProgress('Đang đóng gói file PDF...', 'Sắp hoàn tất', 95);
-      await yieldFrame();
-      const blob = buildPDF(jpegPages, sizeMode);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-      a.href = url;
-      a.download = `tai-lieu-scan-${ts}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err) {
-      alert('Có lỗi khi tạo PDF: ' + err.message);
+      alert('Có lỗi khi xuất file: ' + err.message);
     } finally {
       hideProgress();
     }
