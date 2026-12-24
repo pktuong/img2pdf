@@ -26,13 +26,13 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
+    --app-h: 100svh;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-    overscroll-behavior: none;
+  html {
+    height: 100%;
+    background: var(--bg);
+    overscroll-behavior-y: contain;
   }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
@@ -41,6 +41,8 @@
     display: flex;
     flex-direction: column;
     font-size: 13px;
+    height: 100vh;
+    overflow: hidden;
     padding-left: var(--safe-left);
     padding-right: var(--safe-right);
   }
@@ -405,6 +407,22 @@
      2. MOBILE DỌC & MÀN HÌNH NHỎ (<= 768px) + ĐIỆN THOẠI NGANG (<= 520px height)
      ========================================================= */
   @media (max-width: 768px), (max-height: 520px) {
+    html {
+      height: auto;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+    body {
+      height: var(--app-h);
+      min-height: var(--app-h);
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+    .main {
+      overflow: visible;
+    }
+
     header {
       padding: calc(6px + var(--safe-top)) 10px 6px;
       gap: 6px;
@@ -430,7 +448,7 @@
     .pane-title { padding: 4px 8px; font-size: 11px; }
     .pane-body { padding: 4px; }
 
-    /* Settings Bottom Sheet (che tối đa nửa dưới để vẫn nhìn ảnh xem trước ở trên) */
+    /* Settings Bottom Sheet */
     .drawer-backdrop {
       position: fixed;
       inset: 0;
@@ -445,7 +463,7 @@
       left: var(--safe-left);
       right: var(--safe-right);
       bottom: 0;
-      max-height: 54dvh;
+      max-height: calc(var(--app-h) * 0.56);
       background: var(--panel);
       border-top: 2px solid var(--primary);
       border-radius: 14px 14px 0 0;
@@ -455,7 +473,7 @@
       flex-direction: column;
       transform: translateY(108%);
       transition: transform 0.22s ease;
-      padding-bottom: var(--safe-bottom);
+      padding-bottom: max(12px, var(--safe-bottom));
       overflow: hidden;
     }
     .settings-drawer.open { transform: translateY(0); }
@@ -495,9 +513,8 @@
     .tool-group input[type="range"] { flex: 1; min-width: 100px; max-width: 190px; height: 24px; }
     .tool-group select { flex: 1; min-height: 36px; }
     .tool-group button { min-height: 36px; flex: 1; }
-    #btnEraser { display: none; } /* Đã có nút Tẩy nhanh trên mobile-bar */
+    #btnEraser { display: none; }
 
-    /* Eraser bar gọn trên mobile */
     .eraser-bar { padding: 6px 8px; gap: 6px 8px; font-size: 12px; }
     .eraser-bar input[type="range"] { width: 88px; }
     .eraser-tip { display: none; }
@@ -511,32 +528,33 @@
      ========================================================= */
   @media (max-width: 768px) and (min-height: 521px) {
     .main { flex-direction: column; }
-    .workspace { order: 1; }
+    .workspace { order: 1; flex: 1 1 0; min-height: 240px; }
     .sidebar {
       order: 2;
       width: 100%;
+      height: auto;
+      max-height: none;
       border-right: none;
       border-top: 1px solid var(--border);
-      padding-bottom: var(--safe-bottom);
-      max-height: 118px;
-      transition: max-height 0.18s ease;
+      padding-bottom: max(14px, var(--safe-bottom));
+      flex-shrink: 0;
     }
-    .sidebar.collapsed { max-height: 34px; }
     .sidebar.collapsed .page-list { display: none; }
     .sidebar-header { padding: 4px 10px; font-size: 12px; min-height: 34px; }
     .sidebar-header .hint { display: none; }
     #btnToggleSidebar { display: inline-flex; align-items: center; }
 
     .page-list {
+      flex: 0 0 auto;
       flex-direction: row;
       overflow-x: auto;
       overflow-y: hidden;
-      padding: 5px 8px;
+      padding: 6px 8px;
       gap: 8px;
     }
     .page-item {
       flex-direction: column;
-      width: 74px;
+      width: 76px;
       flex-shrink: 0;
       padding: 4px;
       gap: 3px;
@@ -562,7 +580,7 @@
       background: rgba(15,23,42,0.85) !important;
       z-index: 2;
     }
-    .page-thumb { width: 50px; height: 46px; }
+    .page-thumb { width: 52px; height: 50px; }
     .page-meta { width: 100%; text-align: center; }
     .page-title { font-size: 11px; }
     .page-sub { display: none; }
@@ -588,19 +606,20 @@
   @media (max-height: 520px) {
     header { padding: 4px 10px; }
     .header-actions button, .header-actions select { min-height: 30px; padding: 3px 8px; }
-    .main { flex-direction: row; }
+    .main { flex-direction: row; overflow: hidden; }
     .sidebar {
       order: 0;
       width: 96px;
+      height: auto;
       max-height: none;
       border-top: none;
       border-right: 1px solid var(--border);
-      padding-bottom: var(--safe-bottom);
+      padding-bottom: max(8px, var(--safe-bottom));
     }
     .sidebar-header { padding: 4px 6px; font-size: 11px; }
     .sidebar-header .hint { display: none; }
     #btnClearAll { padding: 2px 5px; font-size: 10px; min-height: 22px; }
-    .page-list { flex-direction: column; padding: 5px; gap: 6px; }
+    .page-list { flex-direction: column; padding: 5px; gap: 6px; overflow-y: auto; overflow-x: hidden; }
     .page-item { flex-direction: column; width: 100%; padding: 4px; gap: 3px; }
     .page-thumb { width: 52px; height: 46px; }
     .page-title { font-size: 10.5px; text-align: center; }
@@ -615,7 +634,7 @@
     }
     .mobile-bar { padding: 3px 6px; }
     .pane-title { display: none; }
-    .settings-drawer { max-height: 76dvh; }
+    .settings-drawer { max-height: calc(var(--app-h) * 0.78); }
   }
 </style>
 </head>
@@ -834,6 +853,24 @@
   // Reorder drag state
   let reorderState = null;
 
+  // Đồng bộ chính xác chiều cao hiển thị thực trên mọi trình duyệt di động (Brave, Chrome, Safari, MIUI...)
+  function syncViewportHeight() {
+    const vvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const realH = Math.floor(Math.min(window.innerHeight || vvH, vvH));
+    if (realH > 200) {
+      document.documentElement.style.setProperty('--app-h', realH + 'px');
+    }
+  }
+  syncViewportHeight();
+  window.addEventListener('resize', syncViewportHeight);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(syncViewportHeight, 120);
+    setTimeout(syncViewportHeight, 350);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewportHeight);
+  }
+
   // DOM
   const fileInput = document.getElementById('fileInput');
   const btnAdd = document.getElementById('btnAdd');
@@ -934,7 +971,6 @@
     settingsDrawer.classList.toggle('open', isOpen);
     drawerBackdrop.classList.toggle('open', isOpen);
     btnOpenSettings.classList.toggle('btn-active', isOpen);
-    // Khi mở bảng chỉnh trên mobile, chuyển qua tab Xem trước để thấy hiệu ứng tức thì
     if (isOpen && isCompactLayout() && activeIdx >= 0) {
       setMobileTab('preview');
     }
@@ -969,7 +1005,6 @@
   tabCrop.addEventListener('click', () => setMobileTab('crop'));
   tabPreview.addEventListener('click', () => setMobileTab('preview'));
 
-  // Tự vẽ lại khung cắt góc khi thay đổi kích thước vùng chứa (xoay máy, ẩn/hiện thanh địa chỉ)
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => {
       if (activeIdx >= 0) drawCropEditor();
@@ -997,6 +1032,7 @@
     }
     hideProgress();
     if (activeIdx === -1 && pages.length > 0) activeIdx = 0;
+    syncViewportHeight();
     refreshUI();
   }
 
@@ -2199,7 +2235,6 @@
     if (draggingCorner !== -1) {
       const pt = page.corners[draggingCorner];
       const lr = Math.min(54, Math.max(36, Math.min(cw, ch) * 0.22));
-      // Đặt kính lúp ở góc chéo đối diện điểm đang kéo để ngón tay không bao giờ che
       const lx = pts[draggingCorner].x > cw / 2 ? lr + 10 : cw - lr - 10;
       const ly = pts[draggingCorner].y > ch / 2 ? lr + 10 : ch - lr - 10;
       const zoom = 2.2;
@@ -2541,8 +2576,10 @@
 
     if (activeIdx >= 0 && pages[activeIdx]) {
       syncControlsFromPage(pages[activeIdx]);
-      drawCropEditor();
-      updatePreview(false, false);
+      requestAnimationFrame(() => {
+        drawCropEditor();
+        updatePreview(false, false);
+      });
     } else {
       cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
       previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
