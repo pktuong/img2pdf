@@ -2,7 +2,9 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1e293b">
 <title>Scan Tài Liệu &amp; Xuất PDF / Ảnh</title>
 <style>
   :root {
@@ -20,12 +22,17 @@
     --success-hover: #059669;
     --warn: #f59e0b;
     --danger: #ef4444;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
+    overscroll-behavior: none;
   }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
@@ -34,13 +41,15 @@
     display: flex;
     flex-direction: column;
     font-size: 13px;
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
   }
 
   /* Header */
   header {
     background: var(--panel);
     border-bottom: 1px solid var(--border);
-    padding: 8px 14px;
+    padding: calc(8px + var(--safe-top)) 14px 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -55,7 +64,7 @@
     font-family: inherit; font-size: 13px; border-radius: 6px; border: 1px solid var(--border);
     background: var(--panel-light); color: var(--text); padding: 5px 10px; cursor: pointer;
     transition: background 0.15s, border-color 0.15s, opacity 0.15s;
-    min-height: 30px;
+    min-height: 32px;
   }
   button:hover:not(:disabled) { background: #475569; }
   button:disabled, select:disabled, input:disabled { opacity: 0.42; cursor: not-allowed; }
@@ -66,9 +75,10 @@
   .btn-active { background: var(--warn) !important; border-color: var(--warn) !important; color: #0f172a !important; font-weight: 700; }
   .btn-danger { background: transparent; border-color: var(--danger); color: #fca5a5; }
   .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.2); }
-  .btn-sm { padding: 4px 8px; font-size: 12px; min-height: 27px; }
+  .btn-sm { padding: 4px 8px; font-size: 12px; min-height: 28px; }
+  .btn-mobile-settings { display: none; }
 
-  /* Layout */
+  /* Main Layout */
   .main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 
   /* Sidebar / Page list */
@@ -86,9 +96,13 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
     font-weight: 600;
     flex-shrink: 0;
   }
+  .sidebar-header-actions { display: flex; align-items: center; gap: 5px; }
+  #btnToggleSidebar { display: none; }
+
   .page-list {
     flex: 1;
     overflow-y: auto;
@@ -98,6 +112,7 @@
     flex-direction: column;
     gap: 8px;
     position: relative;
+    -webkit-overflow-scrolling: touch;
   }
   .page-item {
     background: var(--bg);
@@ -121,11 +136,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
+    width: 24px;
     height: 46px;
     border-radius: 4px;
     color: var(--muted);
-    background: rgba(255,255,255,0.04);
+    background: rgba(255,255,255,0.05);
     cursor: grab;
     font-size: 16px;
     line-height: 1;
@@ -133,7 +148,7 @@
     touch-action: none;
     user-select: none;
   }
-  .drag-handle:hover { color: var(--text); background: rgba(255,255,255,0.1); }
+  .drag-handle:hover { color: var(--text); background: rgba(255,255,255,0.12); }
   .drag-handle:active { cursor: grabbing; color: var(--warn); }
 
   .page-thumb {
@@ -165,6 +180,12 @@
     min-height: 0;
     position: relative;
   }
+
+  /* Settings Drawer: inline on desktop, bottom sheet on mobile */
+  .settings-drawer { flex-shrink: 0; }
+  .drawer-header { display: none; }
+  .drawer-backdrop { display: none; }
+
   .toolbar, .quality-bar {
     border-bottom: 1px solid var(--border);
     padding: 6px 12px;
@@ -172,7 +193,6 @@
     flex-wrap: wrap;
     gap: 6px 10px;
     align-items: center;
-    flex-shrink: 0;
   }
   .toolbar { background: var(--panel-2); }
   .quality-bar { background: var(--panel-3); font-size: 12px; }
@@ -186,15 +206,67 @@
   }
   .tool-group:last-child { border-right: none; padding-right: 0; }
   .tool-group label, .quality-bar label {
-    display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; white-space: nowrap;
+    display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; white-space: nowrap;
   }
+  .upscale-wrap { display: flex; align-items: center; gap: 4px; }
   .val-chip {
-    min-width: 26px; text-align: right; color: #93c5fd; font-variant-numeric: tabular-nums; font-size: 11px;
+    min-width: 28px; text-align: right; color: #93c5fd; font-variant-numeric: tabular-nums; font-size: 11px;
   }
-  input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
-  input[type="range"] { width: 78px; accent-color: var(--primary); cursor: pointer; }
+  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+  input[type="range"] { width: 82px; accent-color: var(--primary); cursor: pointer; }
   .ctrl-dim { opacity: 0.42; }
 
+  /* Mobile Quick Action Bar (hidden on desktop) */
+  .mobile-bar {
+    display: none;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    padding: 5px 8px;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .mobile-tab-group {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 2px;
+    flex: 1;
+    max-width: 240px;
+  }
+  .mobile-tab-group button {
+    flex: 1;
+    min-height: 30px;
+    padding: 4px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+  .mobile-tab-group button.tab-active {
+    background: var(--primary);
+    color: #fff;
+  }
+  .mobile-quick-btns {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .mobile-quick-btns button {
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* Eraser Bar */
   .eraser-bar {
     background: #1f2437;
     border-bottom: 1px solid var(--border);
@@ -202,33 +274,12 @@
     display: none;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px 10px;
     flex-shrink: 0;
   }
   .eraser-bar.show { display: flex; }
+  .eraser-bar label { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
   .eraser-tip { font-size: 11px; color: #fcd34d; }
-
-  /* Mobile Tabs (hidden on desktop) */
-  .mobile-tabs {
-    display: none;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
-    padding: 5px 8px;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-  .mobile-tabs button {
-    flex: 1;
-    font-weight: 600;
-    background: var(--bg);
-    border-color: var(--border);
-    color: var(--muted);
-  }
-  .mobile-tabs button.tab-active {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
-  }
 
   /* Canvases */
   .canvas-area {
@@ -324,7 +375,7 @@
 
   .overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,0.75);
-    display: none; align-items: center; justify-content: center; z-index: 200;
+    display: none; align-items: center; justify-content: center; z-index: 250;
     padding: 16px;
   }
   .overlay.show { display: flex; }
@@ -339,16 +390,126 @@
   .hint { font-size: 11px; color: var(--muted); }
   .hidden { display: none !important; }
 
-  /* RESPONSIVE MOBILE & TABLET NHỎ (<= 900px) */
-  @media (max-width: 900px) {
-    header { padding: 7px 10px; gap: 6px; }
-    .brand { font-size: 14px; }
-    .header-actions { width: 100%; justify-content: space-between; }
-    .header-actions select, .header-actions button {
-      font-size: 12px; padding: 5px 8px; min-height: 32px;
-    }
-    #btnExport { flex: 1; text-align: center; }
+  /* =========================================================
+     1. TABLET & MÀN HÌNH GẬP (769px – 1080px)
+     ========================================================= */
+  @media (max-width: 1080px) and (min-width: 769px) {
+    .sidebar { width: 178px; }
+    .page-thumb { width: 38px; height: 50px; }
+    .drag-handle { width: 20px; }
+    .toolbar, .quality-bar { padding: 5px 10px; gap: 6px 8px; }
+    input[type="range"] { width: 68px; }
+  }
 
+  /* =========================================================
+     2. MOBILE DỌC & MÀN HÌNH NHỎ (<= 768px) + ĐIỆN THOẠI NGANG (<= 520px height)
+     ========================================================= */
+  @media (max-width: 768px), (max-height: 520px) {
+    header {
+      padding: calc(6px + var(--safe-top)) 10px 6px;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .brand { font-size: 14px; }
+    .header-actions { flex: 1; justify-content: flex-end; gap: 5px; flex-wrap: nowrap; min-width: 0; }
+    .header-actions button, .header-actions select {
+      font-size: 12px; padding: 5px 8px; min-height: 34px;
+    }
+    #exportFormat { max-width: 128px; min-width: 82px; }
+    .btn-mobile-settings { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+
+    /* Mobile Quick Bar & Single Active Pane */
+    .mobile-bar { display: flex; }
+    .canvas-area {
+      grid-template-columns: 1fr;
+      padding: 6px;
+      gap: 0;
+    }
+    .pane { display: none; border-radius: 6px; }
+    .pane.mobile-active { display: flex; }
+    .pane-title { padding: 4px 8px; font-size: 11px; }
+    .pane-body { padding: 4px; }
+
+    /* Settings Bottom Sheet (che tối đa nửa dưới để vẫn nhìn ảnh xem trước ở trên) */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.32);
+      z-index: 115;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+
+    .settings-drawer {
+      position: fixed;
+      left: var(--safe-left);
+      right: var(--safe-right);
+      bottom: 0;
+      max-height: 54dvh;
+      background: var(--panel);
+      border-top: 2px solid var(--primary);
+      border-radius: 14px 14px 0 0;
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.65);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(108%);
+      transition: transform 0.22s ease;
+      padding-bottom: var(--safe-bottom);
+      overflow: hidden;
+    }
+    .settings-drawer.open { transform: translateY(0); }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .drawer-scroll {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+    }
+    .toolbar, .quality-bar {
+      padding: 10px 12px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      background: transparent;
+      border-bottom: 1px solid rgba(71,85,105,0.5);
+    }
+    .quality-bar { border-bottom: none; font-size: 13px; }
+    .tool-group {
+      border-right: none;
+      padding-right: 0;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+    .tool-group input[type="range"] { flex: 1; min-width: 100px; max-width: 190px; height: 24px; }
+    .tool-group select { flex: 1; min-height: 36px; }
+    .tool-group button { min-height: 36px; flex: 1; }
+    #btnEraser { display: none; } /* Đã có nút Tẩy nhanh trên mobile-bar */
+
+    /* Eraser bar gọn trên mobile */
+    .eraser-bar { padding: 6px 8px; gap: 6px 8px; font-size: 12px; }
+    .eraser-bar input[type="range"] { width: 88px; }
+    .eraser-tip { display: none; }
+
+    .drop-box { padding: 24px 16px; }
+    .drop-box h2 { font-size: 15px; }
+  }
+
+  /* =========================================================
+     3. MOBILE DỌC (<= 768px & không phải ngang thấp): Sidebar nằm ngang phía dưới
+     ========================================================= */
+  @media (max-width: 768px) and (min-height: 521px) {
     .main { flex-direction: column; }
     .workspace { order: 1; }
     .sidebar {
@@ -356,20 +517,26 @@
       width: 100%;
       border-right: none;
       border-top: 1px solid var(--border);
-      max-height: 116px;
+      padding-bottom: var(--safe-bottom);
+      max-height: 118px;
+      transition: max-height 0.18s ease;
     }
-    .sidebar-header { padding: 4px 10px; font-size: 12px; }
+    .sidebar.collapsed { max-height: 34px; }
+    .sidebar.collapsed .page-list { display: none; }
+    .sidebar-header { padding: 4px 10px; font-size: 12px; min-height: 34px; }
+    .sidebar-header .hint { display: none; }
+    #btnToggleSidebar { display: inline-flex; align-items: center; }
+
     .page-list {
       flex-direction: row;
       overflow-x: auto;
       overflow-y: hidden;
       padding: 5px 8px;
       gap: 8px;
-      -webkit-overflow-scrolling: touch;
     }
     .page-item {
       flex-direction: column;
-      width: 78px;
+      width: 74px;
       flex-shrink: 0;
       padding: 4px;
       gap: 3px;
@@ -379,53 +546,76 @@
     .page-item.drop-after { box-shadow: 3px 0 0 0 var(--warn); }
     .drag-handle {
       position: absolute;
-      top: 3px; left: 3px;
-      width: 22px; height: 22px;
+      top: 2px; left: 2px;
+      width: 24px; height: 24px;
       font-size: 13px;
-      background: rgba(15,23,42,0.82);
-      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(15,23,42,0.85);
+      border: 1px solid rgba(255,255,255,0.18);
       z-index: 2;
     }
     .page-del {
       position: absolute;
-      top: 3px; right: 3px;
+      top: 2px; right: 2px;
       width: 22px; height: 22px;
       min-height: 22px;
       padding: 0;
-      background: rgba(15,23,42,0.82) !important;
+      background: rgba(15,23,42,0.85) !important;
       z-index: 2;
     }
-    .page-thumb { width: 52px; height: 48px; }
+    .page-thumb { width: 50px; height: 46px; }
     .page-meta { width: 100%; text-align: center; }
     .page-title { font-size: 11px; }
     .page-sub { display: none; }
+  }
 
-    .toolbar, .quality-bar {
-      padding: 5px 8px;
-      gap: 6px;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .tool-group {
-      flex-wrap: nowrap;
-      flex-shrink: 0;
-      padding-right: 8px;
-      gap: 6px;
-    }
-    .eraser-bar { padding: 6px 8px; gap: 8px; }
-    .eraser-tip { width: 100%; }
-
-    .mobile-tabs { display: flex; }
-    .canvas-area {
-      grid-template-columns: 1fr;
-      padding: 6px;
-      gap: 0;
-    }
-    .pane { display: none; }
-    .pane.mobile-active { display: flex; }
+  /* =========================================================
+     4. ĐIỆN THOẠI RẤT NHỎ (<= 430px width, iPhone SE / Mini)
+     ========================================================= */
+  @media (max-width: 430px) {
+    .brand { display: none; }
+    .header-actions { justify-content: space-between; width: 100%; }
+    .header-actions button, .header-actions select { padding: 4px 7px; font-size: 11.5px; }
+    #btnExport { flex: 1; max-width: 135px; }
+    .mobile-bar { padding: 4px 6px; gap: 4px; }
+    .mobile-tab-group button { font-size: 11px; padding: 3px 4px; }
+    .mobile-quick-btns button { font-size: 11px; padding: 4px 6px; }
     .pane-title .hint { display: none; }
-    .drop-box { padding: 26px 18px; }
+  }
+
+  /* =========================================================
+     5. ĐIỆN THOẠI XOAY NGANG (Landscape height <= 520px)
+     ========================================================= */
+  @media (max-height: 520px) {
+    header { padding: 4px 10px; }
+    .header-actions button, .header-actions select { min-height: 30px; padding: 3px 8px; }
+    .main { flex-direction: row; }
+    .sidebar {
+      order: 0;
+      width: 96px;
+      max-height: none;
+      border-top: none;
+      border-right: 1px solid var(--border);
+      padding-bottom: var(--safe-bottom);
+    }
+    .sidebar-header { padding: 4px 6px; font-size: 11px; }
+    .sidebar-header .hint { display: none; }
+    #btnClearAll { padding: 2px 5px; font-size: 10px; min-height: 22px; }
+    .page-list { flex-direction: column; padding: 5px; gap: 6px; }
+    .page-item { flex-direction: column; width: 100%; padding: 4px; gap: 3px; }
+    .page-thumb { width: 52px; height: 46px; }
+    .page-title { font-size: 10.5px; text-align: center; }
+    .page-sub { display: none; }
+    .drag-handle {
+      position: absolute; top: 2px; left: 2px; width: 22px; height: 22px;
+      font-size: 12px; background: rgba(15,23,42,0.85); z-index: 2;
+    }
+    .page-del {
+      position: absolute; top: 2px; right: 2px; width: 20px; height: 20px;
+      min-height: 20px; padding: 0; background: rgba(15,23,42,0.85) !important; z-index: 2;
+    }
+    .mobile-bar { padding: 3px 6px; }
+    .pane-title { display: none; }
+    .settings-drawer { max-height: 76dvh; }
   }
 </style>
 </head>
@@ -437,104 +627,129 @@
   </div>
   <div class="header-actions">
     <input type="file" id="fileInput" accept="image/*" multiple hidden>
-    <button class="btn-primary" id="btnAdd">+ Thêm ảnh</button>
+    <button class="btn-primary" id="btnAdd">+ Ảnh</button>
     <select id="exportFormat" title="Chọn định dạng xuất">
-      <option value="pdf">Xuất 1 file PDF</option>
-      <option value="jpg">Xuất nhiều ảnh (JPG)</option>
-      <option value="png">Xuất nhiều ảnh (PNG)</option>
-      <option value="zip-jpg">Xuất nhiều ảnh (.ZIP)</option>
+      <option value="pdf">PDF</option>
+      <option value="jpg">Nhiều JPG</option>
+      <option value="png">Nhiều PNG</option>
+      <option value="zip-jpg">Ảnh (.ZIP)</option>
     </select>
-    <select id="pdfSize" title="Khổ giấy PDF">
-      <option value="a4">Khổ A4</option>
-      <option value="fit">Theo ảnh</option>
-    </select>
-    <button class="btn-success" id="btnExport" disabled>Xuất PDF (0)</button>
+    <button class="btn-mobile-settings" id="btnOpenSettings" title="Mở bảng tùy chỉnh xử lý & chất lượng">⚙ Chỉnh</button>
+    <button class="btn-success" id="btnExport" disabled>Xuất (0)</button>
   </div>
 </header>
 
 <div class="main">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <span>Trang (<span id="pageCount">0</span>) <span class="hint">• Giữ ⠿ kéo đổi vị trí</span></span>
-      <button class="btn-sm btn-danger" id="btnClearAll" disabled title="Xóa tất cả">Xóa hết</button>
+      <div class="sidebar-header-actions">
+        <button class="btn-sm" id="btnToggleSidebar" title="Thu gọn/mở danh sách trang">▼</button>
+        <button class="btn-sm btn-danger" id="btnClearAll" disabled title="Xóa tất cả">Xóa hết</button>
+      </div>
     </div>
     <div class="page-list" id="pageList"></div>
   </aside>
 
   <section class="workspace">
-    <!-- Hàng công cụ 1: Chế độ, Khử nhăn, Tẩy, Thao tác -->
-    <div class="toolbar">
-      <div class="tool-group">
-        <select id="filterMode" title="Chế độ xử lý màu">
-          <option value="scan">Scan trắng rõ nét</option>
-          <option value="bw">Đen trắng (B&amp;W)</option>
-          <option value="original">Giữ màu gốc</option>
-        </select>
+    <!-- Thanh thao tác nhanh riêng cho Mobile -->
+    <div class="mobile-bar">
+      <div class="mobile-tab-group">
+        <button id="tabCrop" class="tab-active">1. Cắt góc</button>
+        <button id="tabPreview">2. Xem trước</button>
       </div>
-      <div class="tool-group">
-        <label title="Tự động xóa bóng xám do nếp nhăn/gấp giấy">
-          <input type="checkbox" id="chkCleanWrinkle" checked> Khử nhăn
-        </label>
-        <input type="range" id="cleanStrength" min="0" max="100" value="60" title="Mức độ khử bóng nếp nhăn & vết ố nền">
-        <span class="val-chip" id="cleanVal">60</span>
-      </div>
-      <div class="tool-group">
-        <button class="btn-sm" id="btnEraser" title="Bật/tắt tẩy thông minh xóa mảng ố trên khung xem trước">Tẩy thông minh</button>
-      </div>
-      <div class="tool-group">
-        <button class="btn-sm" id="btnAutoCorner" title="Tự tìm lại 4 góc tờ giấy">Tự nhận góc</button>
-        <button class="btn-sm" id="btnFullCorner" title="Chọn toàn bộ ảnh">Toàn ảnh</button>
-        <button class="btn-sm" id="btnRotate" title="Xoay ảnh 90 độ">Xoay 90°</button>
-        <button class="btn-sm" id="btnApplyAll" title="Áp dụng toàn bộ thiết lập màu, khử nhăn & làm nét hiện tại cho mọi trang">Áp dụng tất cả</button>
+      <div class="mobile-quick-btns">
+        <button id="btnMobileAuto" title="Tự tìm 4 góc">Tự góc</button>
+        <button id="btnMobileRotate" title="Xoay 90 độ">Xoay</button>
+        <button id="btnMobileEraser" title="Bật/tắt tẩy thông minh">Tẩy</button>
       </div>
     </div>
 
-    <!-- Hàng công cụ 2: 5 tùy chọn làm nét, đậm mực, Bicubic, độ phân giải & chống mờ nén -->
-    <div class="quality-bar">
-      <div class="tool-group">
-        <label title="Làm nét viền chữ (Unsharp Mask có ngưỡng chống nhiễu nền)">
-          <input type="checkbox" id="chkSharpen" checked> Làm nét chữ
-        </label>
-        <input type="range" id="sharpenStrength" min="0" max="100" value="55" title="Mức độ làm nét chữ">
-        <span class="val-chip" id="sharpenVal">55</span>
+    <!-- Lớp nền mờ & Ngăn kéo tùy chỉnh (Inline trên PC, Bottom Sheet trên Mobile) -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="settings-drawer" id="settingsDrawer">
+      <div class="drawer-header">
+        <span>Tùy chỉnh xử lý &amp; Độ nét</span>
+        <button class="btn-sm btn-primary" id="btnCloseSettings">Xong ✓</button>
       </div>
+      <div class="drawer-scroll">
+        <!-- Hàng công cụ 1 -->
+        <div class="toolbar">
+          <div class="tool-group">
+            <select id="filterMode" title="Chế độ xử lý màu">
+              <option value="scan">Scan trắng rõ nét</option>
+              <option value="bw">Đen trắng (B&amp;W)</option>
+              <option value="original">Giữ màu gốc</option>
+            </select>
+            <select id="pdfSize" title="Khổ giấy PDF">
+              <option value="a4">PDF Khổ A4</option>
+              <option value="fit">PDF Theo ảnh</option>
+            </select>
+          </div>
+          <div class="tool-group">
+            <label title="Tự động xóa bóng xám do nếp nhăn/gấp giấy">
+              <input type="checkbox" id="chkCleanWrinkle" checked> Khử nhăn
+            </label>
+            <input type="range" id="cleanStrength" min="0" max="100" value="60" title="Mức độ khử bóng nếp nhăn & vết ố nền">
+            <span class="val-chip" id="cleanVal">60</span>
+          </div>
+          <div class="tool-group">
+            <button class="btn-sm" id="btnEraser" title="Bật/tắt tẩy thông minh xóa mảng ố trên khung xem trước">Tẩy thông minh</button>
+            <button class="btn-sm" id="btnAutoCorner" title="Tự tìm lại 4 góc tờ giấy">Tự nhận góc</button>
+            <button class="btn-sm" id="btnFullCorner" title="Chọn toàn bộ ảnh">Toàn ảnh</button>
+            <button class="btn-sm" id="btnRotate" title="Xoay ảnh 90 độ">Xoay 90°</button>
+            <button class="btn-sm" id="btnApplyAll" title="Áp dụng toàn bộ thiết lập hiện tại cho mọi trang">Áp dụng tất cả</button>
+          </div>
+        </div>
 
-      <div class="tool-group">
-        <label title="Kéo điểm đen và đường cong Gamma giúp chữ mờ/photocopy đậm rõ nét">
-          <input type="checkbox" id="chkInkBoost" checked> Đậm mực
-        </label>
-        <input type="range" id="inkBoostStrength" min="0" max="100" value="45" title="Mức độ tăng đậm mực chữ">
-        <span class="val-chip" id="inkBoostVal">45</span>
-      </div>
+        <!-- Hàng công cụ 2: 5 tùy chọn chất lượng & độ phân giải -->
+        <div class="quality-bar">
+          <div class="tool-group">
+            <label title="Làm nét viền chữ (Unsharp Mask có ngưỡng chống nhiễu nền)">
+              <input type="checkbox" id="chkSharpen" checked> Làm nét chữ
+            </label>
+            <input type="range" id="sharpenStrength" min="0" max="100" value="55" title="Mức độ làm nét chữ">
+            <span class="val-chip" id="sharpenVal">55</span>
+          </div>
 
-      <div class="tool-group">
-        <label title="Dùng nội suy Bicubic (4x4 điểm ảnh) giúp cạnh chữ sắc nét khi kéo phẳng">
-          <input type="checkbox" id="chkBicubic" checked> Nội suy Bicubic
-        </label>
-      </div>
+          <div class="tool-group">
+            <label title="Kéo điểm đen và đường cong Gamma giúp chữ mờ/photocopy đậm rõ nét">
+              <input type="checkbox" id="chkInkBoost" checked> Đậm mực
+            </label>
+            <input type="range" id="inkBoostStrength" min="0" max="100" value="45" title="Mức độ tăng đậm mực chữ">
+            <span class="val-chip" id="inkBoostVal">45</span>
+          </div>
 
-      <div class="tool-group">
-        <label title="Giữ ảnh gốc không nén khi nạp và xuất ở độ phân giải cao / chuẩn in 300 DPI">
-          <input type="checkbox" id="chkHighRes" checked> Phân giải cao
-        </label>
-        <select id="resTarget" class="btn-sm" title="Mức độ phân giải đầu ra">
-          <option value="300" selected>A4 300 DPI</option>
-          <option value="orig">Giữ ảnh gốc</option>
-          <option value="200">A4 200 DPI</option>
-          <option value="upscale">Phóng đại</option>
-        </select>
-        <span id="upscaleWrap" class="hidden" style="display:flex;align-items:center;gap:4px;">
-          <input type="range" id="upscaleFactor" min="1.2" max="2.5" step="0.1" value="1.5" title="Hệ số phóng đại độ phân giải">
-          <span class="val-chip" id="upscaleVal">1.5x</span>
-        </span>
-      </div>
+          <div class="tool-group">
+            <label title="Dùng nội suy Bicubic (4x4 điểm ảnh) giúp cạnh chữ sắc nét khi kéo phẳng">
+              <input type="checkbox" id="chkBicubic" checked> Nội suy Bicubic
+            </label>
+          </div>
 
-      <div class="tool-group" id="antiBlurGroup">
-        <label title="Xuất JPEG chất lượng cao để tránh quầng mờ li ti quanh nét chữ nhỏ">
-          <input type="checkbox" id="chkAntiBlur" checked> Chống mờ nén
-        </label>
-        <input type="range" id="jpegQualityRange" min="60" max="100" value="95" title="Chất lượng nén JPEG khi xuất">
-        <span class="val-chip" id="jpegQualityVal">95%</span>
+          <div class="tool-group">
+            <label title="Giữ ảnh gốc không nén khi nạp và xuất ở độ phân giải cao / chuẩn in 300 DPI">
+              <input type="checkbox" id="chkHighRes" checked> Phân giải cao
+            </label>
+            <select id="resTarget" class="btn-sm" title="Mức độ phân giải đầu ra">
+              <option value="300" selected>A4 300 DPI</option>
+              <option value="orig">Giữ ảnh gốc</option>
+              <option value="200">A4 200 DPI</option>
+              <option value="upscale">Phóng đại</option>
+            </select>
+            <span id="upscaleWrap" class="upscale-wrap hidden">
+              <input type="range" id="upscaleFactor" min="1.2" max="2.5" step="0.1" value="1.5" title="Hệ số phóng đại độ phân giải">
+              <span class="val-chip" id="upscaleVal">1.5x</span>
+            </span>
+          </div>
+
+          <div class="tool-group" id="antiBlurGroup">
+            <label title="Xuất JPEG chất lượng cao để tránh quầng mờ li ti quanh nét chữ nhỏ">
+              <input type="checkbox" id="chkAntiBlur" checked> Chống mờ nén
+            </label>
+            <input type="range" id="jpegQualityRange" min="60" max="100" value="95" title="Chất lượng nén JPEG khi xuất">
+            <span class="val-chip" id="jpegQualityVal">95%</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -545,16 +760,11 @@
         <span class="val-chip" id="brushSizeVal">36</span>px
       </label>
       <label title="Chỉ xóa vết ố/nhăn/mảng xám, tự động bảo vệ chữ in đen và dấu/chữ ký màu">
-        <input type="checkbox" id="chkProtectText" checked> Bảo vệ chữ &amp; dấu
+        <input type="checkbox" id="chkProtectText" checked> Bảo vệ chữ
       </label>
       <button class="btn-sm" id="btnUndoErase" disabled title="Hoàn tác nét tẩy vừa vẽ (Ctrl+Z)">Hoàn tác</button>
-      <button class="btn-sm btn-danger" id="btnResetErase" disabled title="Xóa toàn bộ nét tẩy trên trang này">Xóa nét tẩy</button>
+      <button class="btn-sm btn-danger" id="btnResetErase" disabled title="Xóa toàn bộ nét tẩy trên trang này">Xóa tẩy</button>
       <span class="eraser-tip">Quét trực tiếp lên khung "Xem trước" để tẩy mảng ố</span>
-    </div>
-
-    <div class="mobile-tabs">
-      <button id="tabCrop" class="tab-active">1. Chỉnh 4 góc</button>
-      <button id="tabPreview">2. Xem trước &amp; Tẩy</button>
     </div>
 
     <div class="canvas-area">
@@ -603,11 +813,11 @@
 (() => {
   'use strict';
 
-  const WORK_MAX_DIM = 1800;       // Độ phân giải bản làm việc (nhẹ RAM, mượt khi chỉnh)
-  const PREVIEW_MAX_DIM = 950;     // Độ phân giải xem trước
-  const MAX_ORIG_DECODE = 4600;    // Giới hạn an toàn khi giải mã ảnh gốc lúc xuất
-  const MAX_EXPORT_DIM = 4400;     // Giới hạn cạnh tối đa khi phóng đại
-  const COMPACT_EXPORT_DIM = 1600; // Cạnh tối đa khi tắt chế độ Phân giải cao
+  const WORK_MAX_DIM = 1800;
+  const PREVIEW_MAX_DIM = 950;
+  const MAX_ORIG_DECODE = 4600;
+  const MAX_EXPORT_DIM = 4400;
+  const COMPACT_EXPORT_DIM = 1600;
 
   const pages = [];
   let activeIdx = -1;
@@ -631,10 +841,21 @@
   const pdfSize = document.getElementById('pdfSize');
   const btnExport = document.getElementById('btnExport');
   const btnClearAll = document.getElementById('btnClearAll');
+  const sidebar = document.getElementById('sidebar');
+  const btnToggleSidebar = document.getElementById('btnToggleSidebar');
   const pageList = document.getElementById('pageList');
   const pageCount = document.getElementById('pageCount');
   const emptyState = document.getElementById('emptyState');
   const dropBox = document.getElementById('dropBox');
+
+  // Mobile drawer & quick controls
+  const btnOpenSettings = document.getElementById('btnOpenSettings');
+  const btnCloseSettings = document.getElementById('btnCloseSettings');
+  const settingsDrawer = document.getElementById('settingsDrawer');
+  const drawerBackdrop = document.getElementById('drawerBackdrop');
+  const btnMobileAuto = document.getElementById('btnMobileAuto');
+  const btnMobileRotate = document.getElementById('btnMobileRotate');
+  const btnMobileEraser = document.getElementById('btnMobileEraser');
 
   const filterMode = document.getElementById('filterMode');
   const chkCleanWrinkle = document.getElementById('chkCleanWrinkle');
@@ -682,6 +903,7 @@
   const tabPreview = document.getElementById('tabPreview');
   const paneCrop = document.getElementById('paneCrop');
   const panePreview = document.getElementById('panePreview');
+  const cropWrap = document.getElementById('cropWrap');
 
   const cropCanvas = document.getElementById('cropCanvas');
   const cropCtx = cropCanvas.getContext('2d');
@@ -704,7 +926,29 @@
   function hideProgress() { overlay.classList.remove('show'); }
   function yieldFrame() { return new Promise(r => setTimeout(r, 16)); }
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-  function isMobile() { return window.innerWidth <= 900; }
+  function isCompactLayout() { return window.innerWidth <= 768 || window.innerHeight <= 520; }
+
+  // Mobile Settings Drawer
+  function toggleSettingsDrawer(open) {
+    const isOpen = typeof open === 'boolean' ? open : !settingsDrawer.classList.contains('open');
+    settingsDrawer.classList.toggle('open', isOpen);
+    drawerBackdrop.classList.toggle('open', isOpen);
+    btnOpenSettings.classList.toggle('btn-active', isOpen);
+    // Khi mở bảng chỉnh trên mobile, chuyển qua tab Xem trước để thấy hiệu ứng tức thì
+    if (isOpen && isCompactLayout() && activeIdx >= 0) {
+      setMobileTab('preview');
+    }
+  }
+  btnOpenSettings.addEventListener('click', () => toggleSettingsDrawer());
+  btnCloseSettings.addEventListener('click', () => toggleSettingsDrawer(false));
+  drawerBackdrop.addEventListener('click', () => toggleSettingsDrawer(false));
+
+  // Thu gọn / mở rộng danh sách trang trên Mobile dọc
+  btnToggleSidebar.addEventListener('click', () => {
+    const collapsed = sidebar.classList.toggle('collapsed');
+    btnToggleSidebar.textContent = collapsed ? '▲' : '▼';
+    requestAnimationFrame(() => drawCropEditor());
+  });
 
   // Mobile Tab Switching
   function setMobileTab(tab) {
@@ -724,6 +968,14 @@
   }
   tabCrop.addEventListener('click', () => setMobileTab('crop'));
   tabPreview.addEventListener('click', () => setMobileTab('preview'));
+
+  // Tự vẽ lại khung cắt góc khi thay đổi kích thước vùng chứa (xoay máy, ẩn/hiện thanh địa chỉ)
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      if (activeIdx >= 0) drawCropEditor();
+    });
+    ro.observe(cropWrap);
+  }
 
   // =========================================================
   // 1. NẠP ẢNH (GIỮ NGUYÊN FILE GỐC CHO XUẤT NÉT CAO)
@@ -775,11 +1027,11 @@
         resolve({
           id: Date.now() + Math.random(),
           name: file.name || `Ảnh ${pages.length + 1}`,
-          file: file,          // Lưu ảnh gốc nguyên bản cho bước xuất độ phân giải cao
+          file: file,
           origW: natW,
           origH: natH,
-          rotation: 0,         // 0, 90, 180, 270
-          canvas: workCanvas,  // Bản làm việc nhẹ RAM
+          rotation: 0,
+          canvas: workCanvas,
           thumbUrl: thumbCanvas.toDataURL('image/jpeg', 0.72),
           corners: corners,
           eraseStrokes: [],
@@ -801,9 +1053,8 @@
     });
   }
 
-  // Giải mã lại ảnh gốc độ phân giải đầy đủ kèm góc xoay khi xuất file
   function decodeFullResCanvas(page) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       if (!page.file) { resolve({ canvas: page.canvas, temporary: false }); return; }
       const url = URL.createObjectURL(page.file);
       const img = new Image();
@@ -1385,13 +1636,10 @@
     }
     const mode = resTarget.value;
     let sc = 1;
-    if (mode === 'orig') {
-      sc = Math.min(1, MAX_EXPORT_DIM / maxRaw);
-    } else if (mode === '200') {
-      sc = 2339 / maxRaw;
-    } else if (mode === '300') {
-      sc = 3508 / maxRaw;
-    } else if (mode === 'upscale') {
+    if (mode === 'orig') sc = Math.min(1, MAX_EXPORT_DIM / maxRaw);
+    else if (mode === '200') sc = 2339 / maxRaw;
+    else if (mode === '300') sc = 3508 / maxRaw;
+    else if (mode === 'upscale') {
       const factor = parseFloat(upscaleFactor.value) || 1.5;
       sc = Math.min(factor, MAX_EXPORT_DIM / maxRaw);
     }
@@ -1446,7 +1694,6 @@
           const fx = sx - x0, fy = sy - y0;
 
           if (useBicubic && x0 >= 1 && x0 < srcW - 2 && y0 >= 1 && y0 < srcH - 2) {
-            // Nội suy Bicubic (Catmull-Rom 4x4) sắc nét cạnh chữ
             const fx2 = fx * fx, fx3 = fx2 * fx;
             wx[0] = -0.5 * fx3 + fx2 - 0.5 * fx;
             wx[1] =  1.5 * fx3 - 2.5 * fx2 + 1.0;
@@ -1474,7 +1721,6 @@
             dst[di + 2] = bb < 0 ? 0 : bb > 255 ? 255 : bb;
             dst[di + 3] = 255;
           } else {
-            // Nội suy Bilinear (nhanh khi kéo góc hoặc vùng viền)
             const i00 = (y0 * srcW + x0) * 4;
             const i10 = i00 + 4;
             const i01 = i00 + rowStride;
@@ -1500,7 +1746,6 @@
     const { mode, cleanWrinkle, cleanStrength, inkBoost, inkBoostStrength, sharpen, sharpenStrength } = settings;
     let dirty = false;
 
-    // 1. Cân bằng ánh sáng & khử nếp nhăn / ố nền
     if (mode !== 'original' || (cleanWrinkle && cleanStrength > 0)) {
       const div = cleanWrinkle ? 16 : 26;
       const bgData = estimateBackground(outCanvas, dstW, dstH, div);
@@ -1508,13 +1753,11 @@
       dirty = true;
     }
 
-    // 2. Đậm mực & kéo điểm đen (Black-point & Gamma)
     if (inkBoost && inkBoostStrength > 0) {
       applyInkBoost(outImg.data, dstW * dstH, inkBoostStrength, mode);
       dirty = true;
     }
 
-    // 3. Làm nét chữ thông minh (Unsharp Mask có ngưỡng chống nhiễu)
     if (sharpen && sharpenStrength > 0) {
       applyUnsharpMask(outImg.data, dstW, dstH, sharpenStrength, isHighRes);
       dirty = true;
@@ -1700,7 +1943,6 @@
     }
   }
 
-  // Kéo điểm đen & đường cong Gamma đậm mực (giữ màu con dấu & nền trắng)
   function applyInkBoost(data, total, strength, mode) {
     const k = strength / 100;
     if (k <= 0) return;
@@ -1716,12 +1958,8 @@
       if (t >= whitePt) continue;
 
       let tTarget;
-      if (t <= blackPt) {
-        tTarget = 0;
-      } else {
-        const u = (t - blackPt) / span;
-        tTarget = Math.pow(u, gamma) * whitePt;
-      }
+      if (t <= blackPt) tTarget = 0;
+      else tTarget = Math.pow((t - blackPt) / span, gamma) * whitePt;
 
       if (mode === 'bw') {
         const v = tTarget * 255;
@@ -1741,7 +1979,6 @@
     }
   }
 
-  // Làm nét chữ thông minh theo kênh độ sáng (Unsharp Mask + ngưỡng chống nhiễu)
   function applyUnsharpMask(data, w, h, strength, isHighRes) {
     const total = w * h;
     const lum = new Float32Array(total);
@@ -1909,11 +2146,11 @@
     if (activeIdx < 0 || !pages[activeIdx]) return;
     const page = pages[activeIdx];
     const src = page.canvas;
-    const wrap = document.getElementById('cropWrap');
-    if (wrap.clientWidth < 20 || wrap.clientHeight < 20) return;
+    if (cropWrap.clientWidth < 20 || cropWrap.clientHeight < 20) return;
 
-    const maxW = Math.max(180, wrap.clientWidth - 16);
-    const maxH = Math.max(180, wrap.clientHeight - 16);
+    const pad = isCompactLayout() ? 8 : 16;
+    const maxW = Math.max(120, cropWrap.clientWidth - pad);
+    const maxH = Math.max(120, cropWrap.clientHeight - pad);
     const scale = Math.min(maxW / src.width, maxH / src.height);
 
     const cw = Math.round(src.width * scale);
@@ -1948,7 +2185,7 @@
     cropCtx.closePath();
     cropCtx.stroke();
 
-    const dotR = isMobile() ? 11 : 8;
+    const dotR = isCompactLayout() ? 11 : 8;
     pts.forEach((p, idx) => {
       cropCtx.beginPath();
       cropCtx.arc(p.x, p.y, draggingCorner === idx ? dotR + 3 : dotR, 0, Math.PI * 2);
@@ -1961,9 +2198,10 @@
 
     if (draggingCorner !== -1) {
       const pt = page.corners[draggingCorner];
-      const lr = isMobile() ? 48 : 56;
-      const lx = pts[draggingCorner].x > cw / 2 ? lr + 12 : cw - lr - 12;
-      const ly = pts[draggingCorner].y < ch * 0.35 ? ch - lr - 12 : lr + 12;
+      const lr = Math.min(54, Math.max(36, Math.min(cw, ch) * 0.22));
+      // Đặt kính lúp ở góc chéo đối diện điểm đang kéo để ngón tay không bao giờ che
+      const lx = pts[draggingCorner].x > cw / 2 ? lr + 10 : cw - lr - 10;
+      const ly = pts[draggingCorner].y > ch / 2 ? lr + 10 : ch - lr - 10;
       const zoom = 2.2;
       const sampleR = lr / zoom;
 
@@ -2005,7 +2243,7 @@
     const exp = estimateExportDimensions(pages[activeIdx]);
     const fmt = exportFormat.value;
     const qText = fmt === 'png' ? 'PNG' : (chkAntiBlur.checked ? `JPG ${jpegQualityRange.value}%` : 'JPG 75%');
-    previewInfo.textContent = `Xuất dự kiến: ${exp.w} × ${exp.h}px (${qText})`;
+    previewInfo.textContent = `Xuất: ${exp.w}×${exp.h}px (${qText})`;
   }
 
   function updatePreview(rebuildBase, forceFastBilinear) {
@@ -2049,7 +2287,7 @@
     const page = pages[activeIdx];
     const scale = cropCanvas.width / page.canvas.width;
     const { cx, cy } = getCanvasCoord(cropCanvas, e);
-    const hitR = e.pointerType === 'touch' ? 40 : 26;
+    const hitR = e.pointerType === 'touch' ? 44 : 26;
     let best = -1, bestDist = hitR;
     page.corners.forEach((p, idx) => {
       const d = Math.hypot(p.x * scale - cx, p.y * scale - cy);
@@ -2076,7 +2314,7 @@
     };
     page._previewBaseCanvas = null;
     drawCropEditor();
-    if (!isMobile()) schedulePreview(false, true);
+    if (!isCompactLayout()) schedulePreview(false, true);
   });
 
   function finishCropDrag(e) {
@@ -2092,14 +2330,19 @@
   function setEraserMode(on) {
     eraserActive = on;
     btnEraser.classList.toggle('btn-active', on);
+    btnMobileEraser.classList.toggle('btn-active', on);
     eraserBar.classList.toggle('show', on);
     previewCanvas.classList.toggle('eraser-on', on);
     previewTitle.textContent = on ? '2. Đang bật Tẩy thông minh (quét lên vết ố)' : '2. Xem trước kết quả';
     if (!on) brushCursor.style.display = 'none';
-    if (on && isMobile()) setMobileTab('preview');
+    if (on && isCompactLayout()) {
+      toggleSettingsDrawer(false);
+      setMobileTab('preview');
+    }
   }
 
   btnEraser.addEventListener('click', () => setEraserMode(!eraserActive));
+  btnMobileEraser.addEventListener('click', () => setEraserMode(!eraserActive));
   brushSize.addEventListener('input', () => { brushSizeVal.textContent = brushSize.value; });
 
   btnUndoErase.addEventListener('click', () => {
@@ -2124,8 +2367,8 @@
     }
   });
 
-  function updateBrushCursor(e) {
-    if (!eraserActive || e.pointerType === 'touch') {
+  function updateBrushCursor(e, showOnTouch) {
+    if (!eraserActive || (e.pointerType === 'touch' && !showOnTouch)) {
       brushCursor.style.display = 'none';
       return;
     }
@@ -2133,7 +2376,7 @@
     if (!rect.width || !previewCanvas.width) return;
     const minDimScreen = Math.min(rect.width, rect.height);
     const sizeNorm = parseInt(brushSize.value, 10) / 1000;
-    const diam = Math.max(8, sizeNorm * minDimScreen * 2);
+    const diam = Math.max(10, sizeNorm * minDimScreen * 2);
     brushCursor.style.width = diam + 'px';
     brushCursor.style.height = diam + 'px';
     brushCursor.style.left = e.clientX + 'px';
@@ -2141,12 +2384,13 @@
     brushCursor.style.display = 'block';
   }
 
-  previewCanvas.addEventListener('pointerenter', updateBrushCursor);
+  previewCanvas.addEventListener('pointerenter', (e) => updateBrushCursor(e, false));
   previewCanvas.addEventListener('pointerleave', () => { brushCursor.style.display = 'none'; });
 
   previewCanvas.addEventListener('pointerdown', (e) => {
     if (!eraserActive || activeIdx < 0 || !previewCanvas.width) return;
     e.preventDefault();
+    updateBrushCursor(e, true);
     const { cx, cy } = getCanvasCoord(previewCanvas, e);
     const nx = Math.max(0, Math.min(1, cx / previewCanvas.width));
     const ny = Math.max(0, Math.min(1, cy / previewCanvas.height));
@@ -2170,7 +2414,7 @@
   });
 
   previewCanvas.addEventListener('pointermove', (e) => {
-    updateBrushCursor(e);
+    updateBrushCursor(e, isErasing);
     if (!isErasing || e.pointerId !== erasePointerId || !currentStroke || activeIdx < 0) return;
     e.preventDefault();
     const { cx, cy } = getCanvasCoord(previewCanvas, e);
@@ -2191,6 +2435,7 @@
     if (!isErasing || e.pointerId !== erasePointerId) return;
     isErasing = false;
     erasePointerId = null;
+    if (e.pointerType === 'touch') brushCursor.style.display = 'none';
     if (currentStroke && activeIdx >= 0) {
       pages[activeIdx].eraseStrokes.push(currentStroke);
       currentStroke = null;
@@ -2239,10 +2484,14 @@
     const fmt = exportFormat.value;
     pdfSize.classList.toggle('hidden', fmt !== 'pdf');
     const n = pages.length;
-    if (fmt === 'pdf') btnExport.textContent = `Xuất PDF (${n})`;
-    else if (fmt === 'jpg') btnExport.textContent = `Xuất ${n} ảnh JPG`;
-    else if (fmt === 'png') btnExport.textContent = `Xuất ${n} ảnh PNG`;
-    else btnExport.textContent = `Xuất ZIP (${n} ảnh)`;
+    if (isCompactLayout()) {
+      btnExport.textContent = `Xuất (${n})`;
+    } else {
+      if (fmt === 'pdf') btnExport.textContent = `Xuất PDF (${n})`;
+      else if (fmt === 'jpg') btnExport.textContent = `Xuất ${n} ảnh JPG`;
+      else if (fmt === 'png') btnExport.textContent = `Xuất ${n} ảnh PNG`;
+      else btnExport.textContent = `Xuất ZIP (${n} ảnh)`;
+    }
     syncControlStates();
     updatePreviewInfo();
   }
@@ -2449,13 +2698,18 @@
   inkBoostStrength.addEventListener('input', onPageSettingsChange);
   chkBicubic.addEventListener('change', onPageSettingsChange);
 
-  btnAutoCorner.addEventListener('click', () => {
+  function runAutoCorner() {
     if (activeIdx < 0) return;
     const p = pages[activeIdx];
     p.corners = detectCornersAdvanced(p.canvas);
     p._previewBaseCanvas = null;
     drawCropEditor();
     schedulePreview(true, false);
+  }
+  btnAutoCorner.addEventListener('click', runAutoCorner);
+  btnMobileAuto.addEventListener('click', () => {
+    if (isCompactLayout()) setMobileTab('crop');
+    runAutoCorner();
   });
 
   btnFullCorner.addEventListener('click', () => {
@@ -2471,7 +2725,7 @@
     schedulePreview(true, false);
   });
 
-  btnRotate.addEventListener('click', () => {
+  function runRotatePage() {
     if (activeIdx < 0) return;
     const p = pages[activeIdx];
     const oldW = p.canvas.width, oldH = p.canvas.height;
@@ -2500,7 +2754,9 @@
     thumb.getContext('2d').drawImage(rot, 0, 0, thumb.width, thumb.height);
     p.thumbUrl = thumb.toDataURL('image/jpeg', 0.72);
     refreshUI();
-  });
+  }
+  btnRotate.addEventListener('click', runRotatePage);
+  btnMobileRotate.addEventListener('click', runRotatePage);
 
   btnApplyAll.addEventListener('click', () => {
     if (activeIdx < 0) return;
@@ -2517,6 +2773,7 @@
     pages.length = 0;
     activeIdx = -1;
     setEraserMode(false);
+    toggleSettingsDrawer(false);
     refreshUI();
   });
 
@@ -2547,11 +2804,13 @@
   });
 
   window.addEventListener('resize', () => {
+    if (!isCompactLayout()) toggleSettingsDrawer(false);
+    updateExportControls();
     if (activeIdx >= 0) drawCropEditor();
   });
 
-  // Khởi tạo trạng thái ban đầu của các nút/thanh trượt
   syncControlStates();
+  updateExportControls();
 
   // =========================================================
   // 7. XUẤT PDF, XUẤT NHIỀU FILE ẢNH (JPG/PNG) & ĐÓNG GÓI ZIP
@@ -2736,6 +2995,7 @@
 
   btnExport.addEventListener('click', async () => {
     if (!pages.length) return;
+    toggleSettingsDrawer(false);
     const fmt = exportFormat.value;
     const quality = chkAntiBlur.checked ? (parseInt(jpegQualityRange.value, 10) / 100) : 0.75;
     const sizeMode = pdfSize.value;
